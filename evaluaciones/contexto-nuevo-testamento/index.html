@@ -49,6 +49,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 ul.rules{padding-left:20px;margin:10px 0}
 ul.rules li{margin:4px 0}
 .hidden{display:none!important}
+.plazo{margin-top:12px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--acc) 18%,var(--card));border:1px solid var(--acc);font-weight:700}
 .logo{background:#FDFCF9;border-radius:16px;padding:14px 18px;display:inline-block;margin-bottom:14px;border:1px solid var(--line)}
 .logo img{display:block;height:110px;width:auto}
 
@@ -128,6 +129,7 @@ table.sum td:first-child{font-weight:700;width:38%}
     <h2 style="font-size:26px">Identificación</h2>
     <label for="cuestionario">Cuestionario</label>
     <select id="cuestionario" style="width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--ink)"></select>
+    <div id="plazo" class="plazo hidden"></div>
     <label for="nombre">Nombre completo</label>
     <input id="nombre" type="text" autocomplete="off" maxlength="80" placeholder="Ej.: María José González Pérez">
     <label for="rut">RUT</label>
@@ -210,6 +212,14 @@ const CONFIG = {
     "3": "Clase 3: El judaísmo en tiempos de Jesús",
     "4": "Clase 4: Jesús, la iglesia primitiva y los viajes de Pablo"
   },
+  // Plazo que se muestra en la pantalla de ingreso ("" = no se muestra).
+  // El cierre real lo controla CIERRES en Codigo.gs: si cambia una fecha, cámbiela en los dos.
+  plazos: {
+    "1": "domingo 6 de diciembre a las 23:59",
+    "2": "miércoles 9 de diciembre a las 23:59",
+    "3": "",
+    "4": ""
+  },
   // 0 = solo registrar las salidas de la página. Un número (ej. 5) = al llegar a esa
   // cantidad de salidas, el cuestionario se entrega automáticamente.
   limiteSalidas: 0,
@@ -284,10 +294,14 @@ $("#tituloExamen").textContent=CONFIG.titulo;
 (function(){
   const sel=$("#cuestionario"), param=new URLSearchParams(location.search).get("c")||"";
   sel.innerHTML='<option value="">— Elija el cuestionario —</option>'+Object.entries(CONFIG.cuestionarios).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("");
+  const verPlazo=()=>{ const t=(CONFIG.plazos||{})[sel.value]||"", b=$("#plazo");
+    b.textContent=t?"Disponible hasta el "+t+".":""; b.classList.toggle("hidden",!t); };
+  sel.addEventListener("change",verPlazo);
   if(CONFIG.cuestionarios[param]){ sel.value=param; sel.disabled=true; sel.classList.add("hidden");
     const fijo=document.createElement("div"); fijo.id="cuestFijo"; fijo.textContent=CONFIG.cuestionarios[param];
     fijo.style.cssText="padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);font-weight:700";
     sel.after(fijo); }
+  verPlazo();
 })();
 $("#subtituloExamen").textContent=CONFIG.subtitulo+" · Duración: "+CONFIG.duracionMinutos+" minutos por cuestionario";
 if(DEMO) $("#demoBanner").classList.remove("hidden");
