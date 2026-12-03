@@ -95,6 +95,14 @@ textarea{width:100%;min-height:150px;padding:12px 14px;border:1px solid var(--li
 table.sum{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
 table.sum td{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:top}
 table.sum td:first-child{font-weight:700;width:38%}
+.resultado{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:flex-end;margin-top:10px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.resultado p{flex-basis:100%}
+.rbig span{display:block;font-family:'EB Garamond',Georgia,serif;font-size:44px;font-weight:600;line-height:1}
+.rbig small{color:var(--muted);font-size:14px}
+.rbig .aprob{color:var(--ok)}.rbig .reprob{color:var(--bad)}
+.rev{border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:10px;padding:10px 14px;margin:10px 0}
+.rev.no{border-left-color:var(--bad)}
+.rev p{margin:2px 0}.rev .rq{font-weight:700}.rev .rc{color:var(--ok);font-weight:700}
 .demo{background:var(--warn);color:#1F2A36;font-weight:700;font-size:14px;text-align:center;padding:6px 12px}
 
 @media print{ body *{visibility:hidden!important} body::after{content:"Impresión deshabilitada.";visibility:visible} }
@@ -498,7 +506,8 @@ async function entregar(motivo){
     try{ document.fullscreenElement && document.exitFullscreen(); }catch(e){}
     const motivoTxt= motivo==="tiempo" ? " (el tiempo terminó y se entregó automáticamente)" : motivo==="salidas" ? " (se entregó automáticamente por salir de la página)" : "";
     mostrarFin("Cuestionario entregado","Sus respuestas fueron recibidas"+motivoTxt+". Ya puede cerrar esta ventana. ¡Gracias!");
-    if(r.demo) mostrarResumenDemo(payload);
+    if(r.demo){ mostrarResultado({puntaje:5,total:6,nota:83,aporte:6.23,peso:0.075,detalle:[{texto:"(Ejemplo) ¿En qué lengua se escribió el Nuevo Testamento?",suya:"Griego",correcta:"Griego",ok:true},{texto:"(Ejemplo) ¿En qué ciudad estaba el templo?",suya:"Roma",correcta:"Jerusalén",ok:false}]}); mostrarResumenDemo(payload); }
+    else if(typeof r.nota==="number") mostrarResultado(r);
   }catch(e){
     st.enviando=false; guardarLocal();
     mostrarFin("No se pudo enviar","Sus respuestas siguen guardadas en este dispositivo. Revise su conexión a internet y presione “Reintentar envío”. No cierre esta ventana.");
@@ -507,6 +516,29 @@ async function entregar(motivo){
 }
 function mostrarFin(t,m){ $("#scrLogin").classList.add("hidden"); $("#scrExam").classList.add("hidden"); $("#scrDone").classList.remove("hidden");
   $("#doneTitle").textContent=t; $("#doneMsg").textContent=m; $("#btnReintentar").classList.add("hidden"); }
+function mostrarResultado(r){
+  const box=$("#doneDemo"); box.innerHTML="";
+  const res=document.createElement("div"); res.className="resultado";
+  const pct=n=>String(Math.round(n*10)/10).replace(".",",");
+  res.innerHTML='<div class="rbig"><span></span><small>puntos</small></div><div class="rbig"><span></span><small>nota (escala 1 a 100)</small></div>'+
+    '<p class="muted" style="margin:8px 0 0"></p>';
+  const sp=res.querySelectorAll(".rbig span");
+  sp[0].textContent=r.puntaje+" de "+r.total; sp[1].textContent=r.nota;
+  sp[1].classList.add(r.nota>=60?"aprob":"reprob");
+  res.querySelector("p").textContent="Este cuestionario vale "+pct(r.peso*100)+" % del promedio final del curso: con esta nota aporta "+String(r.aporte).replace(".",",")+" puntos. Nota de aprobación: 60.";
+  box.appendChild(res);
+  if(Array.isArray(r.detalle)){
+    const h=document.createElement("h3"); h.textContent="Revise sus respuestas"; h.style.margin="22px 0 6px"; box.appendChild(h);
+    r.detalle.forEach((d,i)=>{
+      const it=document.createElement("div"); it.className="rev "+(d.ok?"ok":"no");
+      it.innerHTML='<p class="rq"></p><p class="ra"></p>'+(d.ok?'':'<p class="rc"></p>');
+      it.querySelector(".rq").textContent=(i+1)+". "+d.texto;
+      it.querySelector(".ra").textContent=(d.ok?"✓ Correcta: ":"✗ Su respuesta: ")+(d.suya||"(sin responder)");
+      if(!d.ok) it.querySelector(".rc").textContent="Respuesta correcta: "+d.correcta;
+      box.appendChild(it);
+    });
+  }
+}
 function mostrarResumenDemo(p){
   const min=Math.round((p.entrega-p.inicio)/60000);
   let rows=[["Cuestionario",p.cuestionario],["Nombre",p.nombre],["RUT",p.rut],["Minutos usados",min],["Motivo de entrega",p.motivo],
