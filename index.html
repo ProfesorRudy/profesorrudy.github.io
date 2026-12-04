@@ -479,6 +479,7 @@ a.btn-descargar:hover { background: linear-gradient(180deg, var(--blue-500), var
 /* Notas */
 .notas-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
 .notas-grid-2 { grid-template-columns: repeat(2, 1fr); }
+.notas-grid-4 { grid-template-columns: repeat(4, 1fr); }
 .grupo-titulo {
   font-size: 0.78rem; font-weight: 700; color: var(--ink-400); text-transform: uppercase; letter-spacing: 0.8px;
   margin: 4px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
@@ -1161,8 +1162,9 @@ function renderTrabajoGrupo() {
 
 function tarjetaCurso(curso, n) {
   {
-    const sinTrabajo2 = (curso === "Ética del Nuevo Testamento" || curso === "Ética del A.T.");
-    const disponibles = (sinTrabajo2 ? [n.t1, n.ex] : [n.t1, n.t2, n.ex]).filter(v => v !== null && v !== undefined);
+    const campos = camposNotas(curso, [n]);
+    const nombres = nombresNotas(curso);
+    const disponibles = campos.map(c => n[c]).filter(v => v !== null && v !== undefined);
     const prom = (n.notaFinal !== null && n.notaFinal !== undefined)
       ? n.notaFinal
       : (disponibles.length ? disponibles.reduce((s, v) => s + v, 0) / disponibles.length : null);
@@ -1179,10 +1181,8 @@ function tarjetaCurso(curso, n) {
     const kn = kNot(curso, n);
     return '<div class="curso-card">' +
       '<div class="curso-titulo">' + ICONS.book + ' ' + curso + (kn ? pillNuevo(kn, 'Nota nueva') : '') + '</div>' +
-      '<div class="notas-grid' + (sinTrabajo2 ? ' notas-grid-2' : '') + '">' +
-        '<div class="nota-box"><div class="nota-label">Trabajo 1</div><div class="nota-valor">' + fmtNota(n.t1) + '</div></div>' +
-        (sinTrabajo2 ? '' : '<div class="nota-box"><div class="nota-label">Trabajo 2</div><div class="nota-valor">' + fmtNota(n.t2) + '</div></div>') +
-        '<div class="nota-box"><div class="nota-label">Examen</div><div class="nota-valor">' + fmtNota(n.ex) + '</div></div>' +
+      '<div class="notas-grid notas-grid-' + campos.length + '">' +
+        campos.map(c => '<div class="nota-box"><div class="nota-label">' + escHtml(nombres[c]) + '</div><div class="nota-valor">' + fmtNota(n[c]) + '</div></div>').join('') +
       '</div>' +
       '<div class="promedio-row">' +
         '<div><div class="promedio-label">Promedio disponible</div><div class="promedio-valor">' + promHtml + '</div></div>' +
@@ -1193,6 +1193,24 @@ function tarjetaCurso(curso, n) {
 }
 
 /* Una materia se considera cursada cuando ya tiene promedio final registrado. */
+/* Nombres de las notas por curso (en el portal del alumno y en el panel).
+   t1 = columna "Trabajo 1", t2 = "Trabajo 2", t3 = "Trabajo 3", ex = "Examen" de la pestaña Notas.
+   Un curso que no aparece aquí usa los nombres de siempre. */
+const NOMBRES_NOTAS = {
+  "Filosofía Antigua y Medieval": { t1: "Presocráticos", t2: "Mito de la caverna", t3: "Ficha de ejercicios", ex: "Examen" }
+};
+const CURSOS_SIN_TRABAJO2 = ["Ética del Nuevo Testamento", "Ética del A.T."];
+function nombresNotas(curso) {
+  const k = Object.keys(NOMBRES_NOTAS).find(c => claveTexto(c) === claveTexto(curso));
+  return Object.assign({ t1: 'Trabajo 1', t2: 'Trabajo 2', t3: 'Trabajo 3', ex: 'Examen' }, k ? NOMBRES_NOTAS[k] : {});
+}
+/* Qué notas se muestran en un curso: Trabajo 3 solo si el curso le dio nombre o algún alumno tiene esa nota. */
+function camposNotas(curso, listaNotas) {
+  const nombrada = Object.keys(NOMBRES_NOTAS).some(c => claveTexto(c) === claveTexto(curso) && NOMBRES_NOTAS[c].t3);
+  const conT3 = nombrada || listaNotas.some(n => n && n.t3 !== null && n.t3 !== undefined);
+  return ['t1', ...(CURSOS_SIN_TRABAJO2.includes(curso) ? [] : ['t2']), ...(conT3 ? ['t3'] : []), 'ex'];
+}
+
 function estaCursada(n) {
   return n.notaFinal !== null && n.notaFinal !== undefined;
 }
@@ -1311,7 +1329,7 @@ function kMat(curso, m) { return 'mat:' + huella([curso, m.titulo, m.url].join('
 function kTar(curso, t) { return 'tar:' + huella([curso, t.titulo, t.fecha, t.url].join('|')); }
 function kGrp(curso, m) { return 'grp:' + huella([curso, m.titulo, m.url].join('|')); }
 function kNot(curso, n) {
-  const v = [n.t1, n.t2, n.ex, n.notaFinal];
+  const v = [n.t1, n.t2, n.t3, n.ex, n.notaFinal];
   return v.some(x => x !== null && x !== undefined) ? 'not:' + huella(curso + '|' + v.join(',')) : null;
 }
 function kObc(curso, o) { return 'obc:' + huella([curso, o.fecha, cortoTexto(o.texto)].join('|')); }
@@ -1794,10 +1812,12 @@ function htmlObservacionesCurso(curso, matriculados) {
 }
 
 /* Tabla de notas del curso para el panel (cursos en curso y finalizados). */
-function htmlNotasCurso(matriculados, finalizado) {
+function htmlNotasCurso(matriculados, finalizado, curso) {
   const fmt = v => (v === null || v === undefined) ? '<span class="rut">—</span>' : v;
+  const campos = camposNotas(curso, matriculados.map(a => a.notas));
+  const nombres = nombresNotas(curso);
   let html = '<div class="curso-card"><div class="curso-titulo">' + ICONS.chart + (finalizado ? ' Notas finales' : ' Notas del curso') + '</div><div class="tabla-wrap"><table class="profe-tabla"><thead><tr>' +
-    '<th>Alumno</th><th class="num">Trabajo 1</th><th class="num">Trabajo 2</th><th class="num">Examen</th><th class="num">Nota final</th><th>Estado</th></tr></thead><tbody>';
+    '<th>Alumno</th>' + campos.map(c => '<th class="num">' + escHtml(nombres[c]) + '</th>').join('') + '<th class="num">Nota final</th><th>Estado</th></tr></thead><tbody>';
   for (const a of matriculados) {
     const n = a.notas || {};
     const nf = n.notaFinal;
@@ -1805,7 +1825,7 @@ function htmlNotasCurso(matriculados, finalizado) {
       ? '<span class="tag gris">' + (finalizado ? 'Sin nota final' : 'En curso') + '</span>'
       : (nf >= 60 ? '<span class="tag ok">Aprobado</span>' : '<span class="tag mal">Reprobado</span>');
     html += '<tr><td>' + escHtml(a.nombre) + (a.bloqueado ? ' <span class="tag mal">Bloqueado</span>' : '') + '<div class="rut">' + escHtml(a.rut) + '</div></td>' +
-      '<td class="num">' + fmt(n.t1) + '</td><td class="num">' + fmt(n.t2) + '</td><td class="num">' + fmt(n.ex) + '</td><td class="num"><strong>' + fmt(nf) + '</strong></td><td>' + estado + '</td></tr>';
+      campos.map(c => '<td class="num">' + fmt(n[c]) + '</td>').join('') + '<td class="num"><strong>' + fmt(nf) + '</strong></td><td>' + estado + '</td></tr>';
   }
   return html + '</tbody></table></div><p class="profe-nota">Nota mínima de aprobación: 60 pts. "—" = nota aún no registrada. Las notas se editan en la pestaña "Notas" de la planilla de datos.</p></div>';
 }
@@ -1917,7 +1937,7 @@ function renderPanelProfesor() {
       '<div class="kpi"><div class="kpi-label">Asistencia promedio</div><div class="kpi-valor">' + (promAsis === null ? '—' : promAsis + '%') + '</div><div class="kpi-sub">' + pcts.length + ' con registros</div></div>' +
       '</div>';
     kpis = html; html = '';
-    sec.notas = htmlNotasCurso(matriculados, true);
+    sec.notas = htmlNotasCurso(matriculados, true, curso);
     sec.archivos = '<div class="curso-card"><div class="curso-titulo">' + ICONS.book + ' Archivos del curso</div><div id="profe-archivos"><p class="sin-materiales">Cargando archivos…</p></div>' +
       '<p class="profe-nota">Archivos guardados en el portal para este curso. Los alumnos ya no los ven, porque el curso está finalizado.</p></div>';
     sec.avisos = htmlObservacionesCurso(curso, matriculados);
@@ -1993,7 +2013,7 @@ function renderPanelProfesor() {
 
   // Notas y tabla de alumnos (ingresos y asistencia) — solo cursos en curso
   if (!finalizado) {
-  sec.notas = htmlNotasCurso(matriculados, false);
+  sec.notas = htmlNotasCurso(matriculados, false, curso);
   html += '<div class="curso-card"><div class="curso-titulo">' + ICONS.users + ' Alumnos del curso</div><div class="tabla-wrap"><table class="profe-tabla"><thead><tr>' +
     '<th>Alumno</th><th>Último ingreso</th><th class="num">Ingresos</th><th class="num">Asistencia</th><th class="num">Entregas</th></tr></thead><tbody>';
   for (const a of matriculados) {
