@@ -323,11 +323,22 @@ function leerDatos() {
     datos.alumnos[normRut(f[0])] = { rut: f[0], nombre: f[1], clave: f[2], bloqueado: /^s[ií]/i.test(f[3]), cursos: {}, cursadas: [] };
   }
   const cursando = {}, cursada = {};
+  // Las columnas de Notas se buscan por su encabezado (fila 1), así se pueden agregar
+  // o mover columnas (por ejemplo "Trabajo 3") sin desordenar las notas. Si falta un
+  // encabezado, se usa la posición de siempre: A RUT, C Curso, D T1, E T2, F Examen, G Nota final, H Estado.
+  const hojaNotas = libro.getSheetByName('Notas');
+  const cab = hojaNotas && hojaNotas.getLastColumn()
+    ? hojaNotas.getRange(1, 1, 1, hojaNotas.getLastColumn()).getDisplayValues()[0].map(textoPlano) : [];
+  const col = (nombre, porDefecto) => { const i = cab.findIndex(h => h.indexOf(nombre) === 0); return i > -1 ? i : porDefecto; };
+  const cN = { rut: col('rut', 0), curso: col('curso', 2), t1: col('trabajo 1', 3), t2: col('trabajo 2', 4), t3: col('trabajo 3', -1),
+    ex: col('examen', 5), nf: col('nota final', 6), estado: col('estado', 7) };
   for (const f of tabla('Notas')) {
-    const a = datos.alumnos[normRut(f[0])];
-    if (!a || !f[2]) continue;
-    a.cursos[f[2]] = { t1: nota(f[3]), t2: nota(f[4]), ex: nota(f[5]), notaFinal: nota(f[6]) };
-    if (/cursada/i.test(f[7])) { a.cursadas.push(f[2]); cursada[f[2]] = true; } else cursando[f[2]] = true;
+    const a = datos.alumnos[normRut(f[cN.rut])];
+    const curso = f[cN.curso];
+    if (!a || !curso) continue;
+    a.cursos[curso] = { t1: nota(f[cN.t1]), t2: nota(f[cN.t2]), ex: nota(f[cN.ex]), notaFinal: nota(f[cN.nf]) };
+    if (cN.t3 > -1) a.cursos[curso].t3 = nota(f[cN.t3]);
+    if (/cursada/i.test(f[cN.estado])) { a.cursadas.push(curso); cursada[curso] = true; } else cursando[curso] = true;
   }
   datos.cursosCursados = Object.keys(cursada).filter(c => !cursando[c]);
 
@@ -379,6 +390,9 @@ function leerDatos() {
   try { cache.put('datos', JSON.stringify(datos), 30); } catch (e) { /* demasiado grande para la caché */ }
   return datos;
 }
+
+/* Encabezado sin tildes, en minúsculas y con un solo espacio: "Trabajo       3" → "trabajo 3". */
+function textoPlano(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 
 /* "100", "85,5" o vacío → número o null. */
 function nota(v) {
