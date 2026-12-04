@@ -1685,6 +1685,10 @@ function mostrarVista(id) {
     document.getElementById(v).style.display = (v === id) ? 'block' : 'none';
   }
   document.body.classList.toggle('logged-in', id === 'vista-panel' || id === 'vista-profe');
+  // El acceso del profesor queda en la dirección (#profesor), así al recargar la página vuelve al panel.
+  const esProfe = id === 'vista-profe' || id === 'vista-profe-login';
+  if (esProfe && location.hash !== '#profesor') history.replaceState(null, '', location.pathname + '#profesor');
+  else if (!esProfe && location.hash === '#profesor') history.replaceState(null, '', location.pathname);
 }
 
 function abrirAccesoProfesor() {
@@ -1743,13 +1747,22 @@ async function ingresarProfesor() {
   }
 }
 
-function entrarPanelProfesor(yaCargado) {
+/* Lista de cursos del panel. Se arma cada vez que llegan los datos de Google (al entrar,
+   al recargar la página y con "Actualizar"), conservando el curso elegido si sigue existiendo. */
+function llenarCursosPanel() {
   const sel = document.getElementById('profe-curso');
+  let anterior = sel.value;
+  if (!anterior) { try { anterior = sessionStorage.getItem('profe-curso') || ''; } catch (e) { /* sin almacenamiento */ } }
   const cursos = cursosDelPanel();
   const finalizados = cursosFinalizadosDelPanel();
   sel.innerHTML = '<optgroup label="Cursos en curso">' + cursos.map(c => '<option>' + escHtml(c) + '</option>').join('') + '</optgroup>' +
     (finalizados.length ? '<optgroup label="Cursos finalizados">' + finalizados.map(c => '<option>' + escHtml(c) + '</option>').join('') + '</optgroup>' : '');
-  if (cursos.includes('Evangelio de Lucas')) sel.value = 'Evangelio de Lucas';
+  if (anterior && [...cursos, ...finalizados].includes(anterior)) sel.value = anterior;
+  else if (cursos.includes('Evangelio de Lucas')) sel.value = 'Evangelio de Lucas';
+}
+
+function entrarPanelProfesor(yaCargado) {
+  llenarCursosPanel();
   document.getElementById('profe-avatar').innerHTML = profesor.foto
     ? '<img src="' + escHtml(profesor.foto) + '" alt="" onerror="this.parentNode.textContent=\'' + escHtml(initials(profesor.nombre)) + '\'">'
     : escHtml(initials(profesor.nombre));
@@ -1762,6 +1775,7 @@ async function cargarPanelProfesor() {
   cont.innerHTML = '<p class="sin-materiales">Cargando datos desde Google Drive…</p>';
   try {
     profeDatos = await pedirDatosPanel(profeClave);
+    llenarCursosPanel();
     renderPanelProfesor();
   } catch (err) {
     if (/clave/i.test(err.message)) { salirProfesor(); errorProfesor(err.message); return; }
@@ -1886,6 +1900,7 @@ function pctAsistencia(registros) {
 function renderPanelProfesor() {
   if (!profeDatos) return;
   const curso = document.getElementById('profe-curso').value;
+  try { sessionStorage.setItem('profe-curso', curso); } catch (e) { /* sin almacenamiento */ }
   const cont = document.getElementById('profe-contenido');
   const planilla = document.getElementById('profe-planilla');
   if (profeDatos.planilla) { planilla.href = profeDatos.planilla; planilla.style.display = 'inline-flex'; }
