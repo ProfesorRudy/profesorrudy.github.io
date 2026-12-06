@@ -497,6 +497,9 @@ a.btn-descargar:hover { background: linear-gradient(180deg, var(--blue-500), var
   display: flex; align-items: center; justify-content: space-between; background: var(--surface-soft);
   border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 13px 17px;
 }
+.ranking-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--surface-soft); border: 1px solid var(--border); font-size: 0.86rem; color: var(--ink-500); }
+.ranking-row svg { width: 15px; height: 15px; }
+.ranking-row strong { color: var(--ink-900); }
 .promedio-label { font-size: 0.82rem; color: var(--ink-500); font-weight: 600; }
 .promedio-valor { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
 .estado-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; padding: 6px 14px; border-radius: 99px; }
@@ -942,6 +945,8 @@ function ingresar() {
    (validando RUT y clave) en vez de usar los que están escritos en este archivo.
    ===================================================================== */
 const USAR_PLANILLA = !!ENTREGAS_URL;
+/* Lugar del alumno en cada curso ({ curso: { lugar, total } }); lo calcula el script de Google. */
+let rankingCursos = {};
 let claveAlumno = '';
 
 async function ingresarConPlanilla(raw) {
@@ -974,6 +979,7 @@ async function ingresarConPlanilla(raw) {
   horarios = r.horarios || {};
   observacionesCurso = r.observacionesCurso || {};
   avisos = r.avisos || [];
+  rankingCursos = r.ranking || {};
   CURSOS_SOLO_CALIFICACIONES = r.cursadas || [];
   procesarIngreso(rut);
 }
@@ -1161,6 +1167,14 @@ function renderTrabajoGrupo() {
   cont.innerHTML = html;
 }
 
+/* "Lugar en el curso: 3.º de 25" (sin nombres de otros alumnos). */
+function htmlRanking(curso) {
+  const k = Object.keys(rankingCursos || {}).find(c => claveTexto(c) === claveTexto(curso));
+  const r = k ? rankingCursos[k] : null;
+  if (!r || !r.total) return '';
+  return '<div class="ranking-row">' + ICONS.chart + ' Lugar en el curso: <strong>' + r.lugar + '.º de ' + r.total + '</strong></div>';
+}
+
 function tarjetaCurso(curso, n) {
   {
     const campos = camposNotas(curso, [n]);
@@ -1196,6 +1210,7 @@ function tarjetaCurso(curso, n) {
           (ponderacionCurso(curso) ? '<div class="nota-pie" style="margin:2px 0 0;text-align:left;">' + escHtml(textoPonderacion(curso)) + '</div>' : '') + '</div>' +
         badgeHtml +
       '</div>' +
+      htmlRanking(curso) +
       '</div>';
   }
 }
