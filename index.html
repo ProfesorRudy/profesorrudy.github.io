@@ -945,6 +945,8 @@ function ingresar() {
    (validando RUT y clave) en vez de usar los que están escritos en este archivo.
    ===================================================================== */
 const USAR_PLANILLA = !!ENTREGAS_URL;
+/* Cursos donde se muestra el lugar (ranking): al alumno y en la tabla de notas del panel. */
+const CURSOS_CON_RANKING = ['Evangelio de Lucas'];
 /* Lugar del alumno en cada curso ({ curso: { lugar, total } }); lo calcula el script de Google. */
 let rankingCursos = {};
 let claveAlumno = '';
@@ -1889,8 +1891,11 @@ function htmlNotasCurso(matriculados, finalizado, curso) {
   const fmt = v => (v === null || v === undefined) ? '<span class="rut">—</span>' : v;
   const campos = camposNotas(curso, matriculados.map(a => a.notas));
   const nombres = nombresNotas(curso);
+  const conLugar = CURSOS_CON_RANKING.some(c => claveTexto(c) === claveTexto(curso));
+  const finales = matriculados.map(a => (a.notas || {}).notaFinal).filter(v => v !== null && v !== undefined);
+  const lugar = nf => (nf === null || nf === undefined) ? null : (1 + finales.filter(v => v > nf).length) + '.º de ' + finales.length;
   let html = '<div class="curso-card"><div class="curso-titulo">' + ICONS.chart + (finalizado ? ' Notas finales' : ' Notas del curso') + '</div><div class="tabla-wrap"><table class="profe-tabla"><thead><tr>' +
-    '<th>Alumno</th>' + campos.map(c => '<th class="num">' + escHtml(nombres[c]) + '</th>').join('') + (asistenciaEnNotas(curso) ? '<th class="num">Asistencia</th>' : '') + '<th class="num">Nota final</th><th>Estado</th></tr></thead><tbody>';
+    '<th>Alumno</th>' + campos.map(c => '<th class="num">' + escHtml(nombres[c]) + '</th>').join('') + (asistenciaEnNotas(curso) ? '<th class="num">Asistencia</th>' : '') + '<th class="num">Nota final</th>' + (conLugar ? '<th class="num">Lugar</th>' : '') + '<th>Estado</th></tr></thead><tbody>';
   for (const a of matriculados) {
     const n = a.notas || {};
     const nf = n.notaFinal;
@@ -1900,7 +1905,7 @@ function htmlNotasCurso(matriculados, finalizado, curso) {
     html += '<tr><td>' + escHtml(a.nombre) + (a.bloqueado ? ' <span class="tag mal">Bloqueado</span>' : '') + '<div class="rut">' + escHtml(a.rut) + '</div></td>' +
       campos.map(c => '<td class="num">' + fmt(n[c]) + '</td>').join('') +
       (asistenciaEnNotas(curso) ? '<td class="num">' + (function (p) { return p === null ? fmt(null) : p + '%'; })(pctAsistencia((asistencia[a.rut] || {})[curso])) + '</td>' : '') +
-      '<td class="num"><strong>' + fmt(nf) + '</strong></td><td>' + estado + '</td></tr>';
+      '<td class="num"><strong>' + fmt(nf) + '</strong></td>' + (conLugar ? '<td class="num">' + fmt(lugar(nf)) + '</td>' : '') + '<td>' + estado + '</td></tr>';
   }
   return html + '</tbody></table></div><p class="profe-nota">' + (ponderacionCurso(curso) ? 'Ponderación: ' + escHtml(textoPonderacion(curso)) + '. ' : '') +
     'Nota mínima de aprobación: 60 pts. "—" = nota aún no registrada. Las notas se editan en la pestaña "Notas" de la planilla de datos.</p></div>';
