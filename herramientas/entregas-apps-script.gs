@@ -291,8 +291,27 @@ function datosAlumno(d) {
     horarios: deCursos(datos.horarios),
     observacionesCurso: deCursos(datos.observacionesCurso),
     observaciones: datos.observaciones[normRut(a.rut)] || [],
-    avisos: datos.avisos.filter(x => !x.curso || cursos.indexOf(x.curso) !== -1)
+    avisos: datos.avisos.filter(x => !x.curso || cursos.indexOf(x.curso) !== -1),
+    ranking: rankingAlumno(datos, a)
   });
+}
+
+/* Lugar del alumno en cada curso según la "Nota final" de la pestaña Notas.
+   Solo en los cursos de CURSOS_CON_RANKING. Devuelve { curso: { lugar, total } }, sin
+   nombres ni notas de otros alumnos. Empates comparten el lugar (1, 2, 2, 4...). */
+const CURSOS_CON_RANKING = ['Evangelio de Lucas'];
+function rankingAlumno(datos, a) {
+  const res = {};
+  for (const curso of CURSOS_CON_RANKING) {
+    const mia = a.cursos[curso] && a.cursos[curso].notaFinal;
+    if (mia === null || mia === undefined) continue;
+    const notas = Object.keys(datos.alumnos)
+      .map(k => datos.alumnos[k].cursos[curso])
+      .filter(n => n && n.notaFinal !== null && n.notaFinal !== undefined)
+      .map(n => n.notaFinal);
+    res[curso] = { lugar: 1 + notas.filter(n => n > mia).length, total: notas.length };
+  }
+  return res;
 }
 
 /* Lee toda la planilla y la convierte al formato del portal (en caché 30 s). */
