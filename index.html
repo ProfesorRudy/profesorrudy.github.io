@@ -499,6 +499,9 @@ a.btn-descargar:hover { background: linear-gradient(180deg, var(--blue-500), var
 }
 .promedio-label { font-size: 0.82rem; color: var(--ink-500); font-weight: 600; }
 .promedio-valor { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+.ranking-row { margin-top: 10px; display: flex; align-items: center; gap: 6px; font-size: 0.86rem; color: var(--ink-500); }
+.ranking-row svg { width: 15px; height: 15px; flex-shrink: 0; }
+.ranking-row strong { color: var(--ink-900); }
 .estado-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; padding: 6px 14px; border-radius: 99px; }
 .estado-badge svg { width: 13px; height: 13px; }
 .aprobado { background: var(--success-bg); color: var(--success); }
@@ -814,6 +817,7 @@ let observacionesCurso = {};
    alumnos de ese curso. Sin ese campo, el aviso se muestra a todos.
    ===================================================================== */
 let avisos = [];
+let ranking = {}; // lugar del alumno en cada curso: { curso: { lugar, total } }
 
 /* =====================================================================
    3e-bis) TAREAS A REALIZAR POR CURSO
@@ -974,6 +978,7 @@ async function ingresarConPlanilla(raw) {
   horarios = r.horarios || {};
   observacionesCurso = r.observacionesCurso || {};
   avisos = r.avisos || [];
+  ranking = r.ranking || {};
   CURSOS_SOLO_CALIFICACIONES = r.cursadas || [];
   procesarIngreso(rut);
 }
@@ -1196,6 +1201,7 @@ function tarjetaCurso(curso, n) {
           (ponderacionCurso(curso) ? '<div class="nota-pie" style="margin:2px 0 0;text-align:left;">' + escHtml(textoPonderacion(curso)) + '</div>' : '') + '</div>' +
         badgeHtml +
       '</div>' +
+      htmlRanking(curso, n) +
       '</div>';
   }
 }
@@ -1867,6 +1873,13 @@ function htmlObservacionesCurso(curso, matriculados) {
     sinCurso.map(([n, o]) => linea(o.fecha, o.texto, n)).join('') +
     '<p class="profe-nota">Estas observaciones no dicen a qué curso pertenecen, por eso aparecen en todos los cursos del alumno. Escribe el curso en la columna "Curso" de la pestaña "Obs. por alumno" para que se vean solo en el suyo.</p>';
   return html + '<p class="profe-nota">Se editan en las pestañas "Obs. por curso", "Obs. por alumno" y "Avisos" de la planilla de datos.</p></div>';
+}
+
+/* Lugar del alumno en el curso (solo el suyo; nunca datos de sus compañeros). */
+function htmlRanking(curso, n) {
+  const rk = ranking[curso];
+  if (!rk || !rk.total || n.notaFinal === null || n.notaFinal === undefined) return '';
+  return '<div class="ranking-row">' + ICONS.chart + ' Su lugar en el curso: <strong>' + rk.lugar + '.º de ' + rk.total + '</strong></div>';
 }
 
 /* Tabla de notas del curso para el panel (cursos en curso y finalizados). */

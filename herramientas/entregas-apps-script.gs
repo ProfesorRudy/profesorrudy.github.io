@@ -291,8 +291,27 @@ function datosAlumno(d) {
     horarios: deCursos(datos.horarios),
     observacionesCurso: deCursos(datos.observacionesCurso),
     observaciones: datos.observaciones[normRut(a.rut)] || [],
-    avisos: datos.avisos.filter(x => !x.curso || cursos.indexOf(x.curso) !== -1)
+    avisos: datos.avisos.filter(x => !x.curso || cursos.indexOf(x.curso) !== -1),
+    ranking: rankingAlumno(datos, a)
   });
+}
+
+/* Lugar del alumno en cada curso según su nota final ("3 de 16"). Solo se envía su
+   propio lugar y el total: nunca nombres ni notas de sus compañeros. Los empates
+   comparten lugar y los alumnos sin nota final (pendientes) no cuentan. */
+function rankingAlumno(datos, a) {
+  const r = {};
+  for (const curso of Object.keys(a.cursos)) {
+    const mia = a.cursos[curso].notaFinal;
+    if (mia === null || mia === undefined) continue;
+    const notas = [];
+    for (const k of Object.keys(datos.alumnos)) {
+      const c = datos.alumnos[k].cursos[curso];
+      if (c && c.notaFinal !== null && c.notaFinal !== undefined) notas.push(c.notaFinal);
+    }
+    r[curso] = { lugar: notas.filter(n => n > mia).length + 1, total: notas.length };
+  }
+  return r;
 }
 
 /* Lee toda la planilla y la convierte al formato del portal (en caché 30 s). */
