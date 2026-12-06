@@ -299,7 +299,7 @@ function datosAlumno(d) {
 /* Lugar del alumno en cada curso según la "Nota final" de la pestaña Notas.
    Solo en los cursos de CURSOS_CON_RANKING. Devuelve { curso: { lugar, total } }, sin
    nombres ni notas de otros alumnos. Empates comparten el lugar (1, 2, 2, 4...). */
-const CURSOS_CON_RANKING = ['Evangelio de Lucas'];
+const CURSOS_CON_RANKING = ['Evangelio de Lucas', 'Filosofía Antigua y Medieval'];
 function rankingAlumno(datos, a) {
   const res = {};
   for (const curso of CURSOS_CON_RANKING) {
