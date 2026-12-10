@@ -53,6 +53,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .cnt{font-size:13px;color:var(--muted);margin-left:auto}
 .demo{background:var(--warn);color:#1F2A36;font-weight:700;font-size:14px;text-align:center;padding:6px 12px}
 a{color:var(--acctext);font-weight:700}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;cursor:pointer;background:var(--card);font-weight:400}
+.opt input{margin-top:5px;accent-color:var(--acc)}
+.opt.sel{border-color:var(--acc);border-width:2px}
+.opt.buena{border-color:var(--ok);border-width:2px;background:color-mix(in srgb,var(--ok) 10%,var(--card))}
+.opt.mala{border-color:var(--bad);border-width:2px;background:color-mix(in srgb,var(--bad) 10%,var(--card))}
+.opt.fija{cursor:default}
+.veredicto{font-weight:700;margin-top:8px} .veredicto.si{color:var(--ok)} .veredicto.no{color:var(--bad)}
+.expl{font-size:15px;color:var(--muted);margin-top:4px}
+.nota{display:flex;flex-wrap:wrap;gap:10px 34px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.nota div span{display:block;font-family:'Source Serif 4',Georgia,serif;font-size:36px;font-weight:600;line-height:1}
+.nota div small{color:var(--muted);font-size:13px}
+.plazo{margin-top:12px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--acc) 18%,var(--card));border:1px solid var(--acc);font-weight:700;font-size:15px}
 </style>
 </head>
 <body>
@@ -64,7 +76,13 @@ a{color:var(--acctext);font-weight:700}
   <div class="eyebrow">Contexto del Nuevo Testamento · Trabajo en grupo</div>
   <h1 style="margin-top:6px">Lecturas complementarias</h1>
   <div class="card">
-    <p style="margin-top:0">Cada integrante del grupo <b>elige una pregunta libre</b> de la lectura de su grupo y la responde con sus palabras (unas 3 a 6 líneas). Así, entre todos, el grupo completa el cuestionario. Podrá ver lo que respondieron sus compañeros.</p>
+    <p style="margin-top:0">Cada integrante del grupo <b>elige una pregunta libre</b> de la lectura de su grupo y la responde (alternativas). Así, entre todos, el grupo completa el cuestionario. Al responder verá de inmediato si acertó, y el grupo verá su <b>nota grupal</b> actualizada.</p>
+    <ul class="small" style="padding-left:20px;margin:8px 0">
+      <li>Lea primero la lectura de su grupo.</li>
+      <li>Cada pregunta se responde <b>una sola vez</b>: no se puede cambiar después de enviar.</li>
+      <li>Todos los integrantes reciben la misma nota: la del grupo.</li>
+    </ul>
+    <div class="plazo" id="plazoLogin">Plazo: miércoles 23 de diciembre a las 23:59.</div>
     <label for="rut">Su RUT</label>
     <input id="rut" type="text" autocomplete="off" maxlength="12" placeholder="Ej.: 12.345.678-5">
     <div class="err" id="errLogin"></div>
@@ -84,6 +102,7 @@ a{color:var(--acctext);font-weight:700}
       <div class="prog"><div id="progBar" style="width:0"></div></div>
       <div class="small muted" id="progTxt" style="margin-top:6px"></div>
       <div class="small" id="aviso" style="margin-top:8px"></div>
+      <div class="nota" id="notaBox"></div>
     </div>
     <div id="lista"></div>
     <p class="small muted" style="text-align:center;margin-top:24px">La página se actualiza sola cada 30 segundos para mostrar lo que van respondiendo sus compañeros.</p>
@@ -99,7 +118,7 @@ const URL_GOOGLE = "";
 
 const $ = s => document.querySelector(s);
 const DEMO = !URL_GOOGLE;
-let RUT = "", EST = null, borradores = {}, timer = null;
+let RUT = "", EST = null, timer = null;
 
 /* --- RUT chileno --- */
 function limpiarRut(r){ return (r||"").replace(/[^0-9kK]/g,"").toUpperCase(); }
@@ -109,22 +128,37 @@ function rutValido(r){ r=limpiarRut(r); if(r.length<8||r.length>9) return false;
 function formatoRut(r){ r=limpiarRut(r); return r.slice(0,-1).replace(/\B(?=(\d{3})+(?!\d))/g,".")+"-"+r.slice(-1); }
 function esc(t){ return String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
-/* --- Modo demostración (simula un grupo) --- */
-const DEMO_DB = { tomadas:{ 2:{nombre:"Marcela Gutiérrez", respuesta:"Los pobres podían entenderse en sentido material (el que necesita de otro para vivir: mendigos, esclavos, jornaleros) y en sentido social (el marginado: viudas, huérfanos, enfermos)."},
-                            5:{nombre:"Sonia Líbano", respuesta:""} } };
-const DEMO_PREG = ["Nombre las clases sociales que describe la lectura y dé un ejemplo de cada una.","La lectura explica que la palabra «pobre» tiene dos sentidos. ¿Cuáles son?","¿Cómo funcionaba el trabajo de la tierra y por qué había tensión?","¿Quiénes eran los publicanos y por qué el pueblo los odiaba?","¿Qué dice la lectura sobre los pastores y los pescadores?","¿Por qué los discípulos no eran simplemente «incultos»?"];
+/* --- Modo demostración (simula un grupo de 6) --- */
+const DEMO_Q=[
+ {t:"¿Quiénes formaban la clase alta en tiempos de Jesús?",o:["Pescadores y carpinteros","Acaudalados, terratenientes, publicanos y saduceos","Viudas y huérfanos","Pastores y jornaleros"],c:2,e:"La clase alta incluía a aristócratas, terratenientes, grandes comerciantes, prestamistas, publicanos y saduceos."},
+ {t:"¿A qué clase pertenecían los trabajadores manuales y los pescadores?",o:["Clase alta","Esclavos","Clase media","Aristocracia sacerdotal"],c:3,e:"La clase media: quienes subsistían con cierta autonomía."},
+ {t:"En sentido sociológico, ¿quién era el «pobre»?",o:["El que no tenía estudios","El que vivía en el campo","El que no era judío","El marginado, sin protección: viudas, huérfanos, enfermos"],c:4,e:"Pobre es el marginado y sin protección."},
+ {t:"¿Quiénes eran los publicanos?",o:["Judíos que cobraban impuestos para Roma","Sacerdotes del templo","Soldados romanos","Maestros de la sinagoga"],c:1,e:"Compraban el derecho a cobrar impuestos y recaudaban más de lo pagado (Lc 19:8)."},
+ {t:"¿Cómo eran considerados los pastores?",o:["Gente rica","Parte de la clase pobre y despreciada","Sacerdotes","Líderes políticos"],c:2,e:"Su oficio era despreciado, especialmente por los fariseos."},
+ {t:"¿Qué emperador gobernaba cuando nació Jesús?",o:["Nerón","Tito","Octavio Augusto","Domiciano"],c:3,e:"Octavio Augusto (cf. Lc 2:1)."},
+ {t:"¿Cuál era la principal actividad de Galilea?",o:["La minería","La agricultura y la pesca","El comercio marítimo","La fabricación de armas"],c:2,e:"Galilea era fundamentalmente agrícola."},
+ {t:"¿Qué enseña la lectura sobre Leví y Zebedeo?",o:["Que eran esclavos","Que eran sacerdotes","Que su trabajo requería cierta capacidad","Que no sabían hacer nada"],c:3,e:"Llevaban cuentas y negocios: no eran simplemente «incultos»."}];
+const DEMO_DB={1:{nombre:"Marcela Gutiérrez",elegida:2},3:{nombre:"Sonia Líbano",elegida:2},6:{nombre:"Noemí Quinchavil",elegida:0}};
+function notaDe(c,m){ const p=m?c/m:0; return Math.round(p<=.4? 1+59*(p/.4) : 60+40*(p-.4)/.6); }
 function demoEstado(){
-  return {ok:true, nombre:"Alumno de prueba", grupo:"Grupo 1 (demostración)", lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)", enlace:"#", meta:6, max:1,
-    companeros:["Alumno de prueba","Marcela Gutiérrez","Sonia Líbano","Noemí Quinchavil","Valeria Ramírez","Dante Segura"], cerrado:false, cierre:"", maxCaracteres:1500,
-    preguntas: DEMO_PREG.map((t,i)=>{ const f=DEMO_DB.tomadas[i+1]; return {n:i+1, texto:t, tomada:!!f, nombre:f?f.nombre:"", respuesta:f?f.respuesta:"", mia:!!f&&f.nombre==="Alumno de prueba"}; }) };
+  const preg=DEMO_Q.map((q,i)=>{ const f=DEMO_DB[i+1], o={n:i+1,texto:q.t,tomada:!!f};
+    if(f){ o.nombre=f.nombre; o.mia=f.nombre==="Alumno de prueba"; o.respondida=f.elegida>0;
+      if(o.mia||o.respondida) o.opciones=q.o;
+      if(o.respondida){ o.elegida=f.elegida; o.correcta=f.elegida===q.c; o.buena=q.c; o.explicacion=q.e; } }
+    return o; });
+  const resp=preg.filter(p=>p.respondida), corr=resp.filter(p=>p.correcta).length, nota=notaDe(corr,6);
+  return {ok:true,nombre:"Alumno de prueba",grupo:"Grupo 1 (demostración)",lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:6,max:1,
+    companeros:["Alumno de prueba","Marcela Gutiérrez","Sonia Líbano","Noemí Quinchavil","Valeria Ramírez","Dante Segura"],preguntas:preg,
+    resumen:{respondidas:resp.length,correctas:corr,meta:6,nota:nota,aporte:Math.round(nota*.35*10)/10,completo:resp.length>=6,cerrado:false},
+    exigencia:.4,peso:.35,notaMax:100,notaAprob:60,cierreTexto:"23-12-2026 a las 23:59"};
 }
 function demoAccion(d){
-  const t=DEMO_DB.tomadas;
+  const t=DEMO_DB;
   if(d.accion==="tomar"){ if(t[d.n]) return {ok:false,mensaje:"Otro compañero ya tomó esa pregunta."};
     if(Object.values(t).some(x=>x.nombre==="Alumno de prueba")) return {ok:false,mensaje:"Usted ya tomó una pregunta. Cada integrante responde una."};
-    t[d.n]={nombre:"Alumno de prueba",respuesta:""}; return {ok:true}; }
-  if(d.accion==="guardar"){ t[d.n].respuesta=d.respuesta; return {ok:true}; }
-  if(d.accion==="soltar"){ if(t[d.n].respuesta) return {ok:false,mensaje:"Ya escribió una respuesta."}; delete t[d.n]; return {ok:true}; }
+    t[d.n]={nombre:"Alumno de prueba",elegida:0}; return {ok:true}; }
+  if(d.accion==="responder"){ t[d.n].elegida=d.alternativa; return {ok:true,correcta:d.alternativa===DEMO_Q[d.n-1].c}; }
+  if(d.accion==="soltar"){ delete t[d.n]; return {ok:true}; }
 }
 
 /* --- Servidor --- */
@@ -139,6 +173,7 @@ async function enviar(d){
 }
 
 /* --- Pantalla --- */
+let seleccion={};
 async function cargar(silencioso){
   try{
     const e=await pedirEstado();
@@ -146,69 +181,73 @@ async function cargar(silencioso){
     EST=e; pintar(); return true;
   }catch(err){ if(!silencioso) $("#errLogin").textContent="No se pudo conectar. Revise su internet e intente de nuevo."; return false; }
 }
+const LET="abcd";
 function pintar(){
-  const e=EST, mias=e.preguntas.filter(p=>p.mia).length, tomadas=e.preguntas.filter(p=>p.tomada).length;
-  const respondidas=e.preguntas.filter(p=>p.tomada&&p.respuesta.trim()).length;
+  const e=EST, R=e.resumen, cerrado=R.cerrado;
+  const mias=e.preguntas.filter(p=>p.mia).length, tomadas=e.preguntas.filter(p=>p.tomada).length;
   $("#who").innerHTML="<b>"+esc(e.nombre)+"</b> · "+esc(e.grupo);
   $("#grupoTit").textContent=e.grupo+" · su lectura";
   $("#lecTit").textContent=e.lectura;
   $("#lecLink").href=e.enlace;
   $("#compas").innerHTML=e.companeros.length>1 ? '<span class="small muted">Integrantes: </span>'+e.companeros.map(n=>'<span class="pill">'+esc(n)+'</span>').join("") : "";
-  $("#progBar").style.width=Math.min(100,Math.round(respondidas/e.meta*100))+"%";
-  $("#progTxt").textContent=respondidas+" de "+e.meta+" preguntas respondidas"+(e.meta<e.preguntas.length?" (el grupo debe completar "+e.meta+" de las "+e.preguntas.length+")":"");
+  $("#progBar").style.width=Math.min(100,Math.round(R.respondidas/e.meta*100))+"%";
+  $("#progTxt").textContent=R.respondidas+" de "+e.meta+" preguntas respondidas · deben responder "+e.meta+" de las "+e.preguntas.length+(e.cierreTexto?" · plazo: "+e.cierreTexto:"");
   let aviso="";
-  if(e.cerrado) aviso='<b style="color:var(--bad)">El trabajo está cerrado. Ya no se pueden tomar ni editar preguntas.</b>';
-  else if(mias===0) aviso= e.max===1 ? "<b>Elija una pregunta libre</b> (las que dicen «Libre») y presione «Tomar esta pregunta»." : "<b>Elija "+e.max+" preguntas libres</b> y respóndalas.";
+  if(cerrado) aviso='<b style="color:var(--bad)">El plazo terminó. Ya no se pueden responder preguntas.</b>';
+  else if(R.completo) aviso='<b style="color:var(--ok)">¡'+(e.companeros.length>1?"Su grupo completó":"Completó")+' el trabajo!</b>';
+  else if(mias===0) aviso= e.max===1 ? "<b>Elija una pregunta libre</b> y presione «Tomar esta pregunta»." : "<b>Elija "+e.max+" preguntas libres</b> y respóndalas.";
   else if(mias<e.max) aviso="Puede tomar "+(e.max-mias)+" pregunta(s) más.";
   $("#aviso").innerHTML=aviso;
-  const puedeTomar=!e.cerrado && mias<e.max && tomadas<e.meta;
-
-  // conservar lo que el alumno está escribiendo
-  document.querySelectorAll("textarea[data-n]").forEach(t=>{ borradores[t.dataset.n]=t.value; });
-  const foco=document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.n : null;
+  const etiqueta = R.completo||cerrado ? "Nota final" : "Nota hasta ahora";
+  $("#notaBox").innerHTML='<div><span>'+R.correctas+' / '+R.meta+'</span><small>respuestas correctas</small></div>'+
+    '<div><span style="color:'+(R.nota>=e.notaAprob?"var(--ok)":"var(--bad)")+'">'+R.nota+'</span><small>'+etiqueta+(e.companeros.length>1?" del grupo":"")+' (escala 1 a '+e.notaMax+')</small></div>'+
+    '<div><span>'+String(R.aporte).replace(".",",")+'</span><small>aporte al promedio ('+Math.round(e.peso*100)+' %)</small></div>'+
+    (R.completo||cerrado?'':'<p class="small muted" style="flex-basis:100%;margin:0">Las preguntas que falten por responder cuentan como incorrectas. Exigencia: '+Math.round(e.exigencia*100)+' % para nota '+e.notaAprob+'.</p>');
+  const puedeTomar=!cerrado && mias<e.max && tomadas<e.meta;
 
   $("#lista").innerHTML=e.preguntas.map(p=>{
     let cls="libre", cuerpo="";
-    if(p.mia){
+    if(p.respondida){
+      cls=p.correcta?"otro":"mia";
+      cuerpo='<div class="quien" style="color:var(--muted)">'+(p.mia?"Usted respondió":esc(p.nombre)+" respondió")+'</div>'+
+        p.opciones.map((o,i)=>{ const k=i+1, c= k===p.buena?"buena":(k===p.elegida?"mala":"");
+          return '<div class="opt fija '+c+'"><b>'+LET[i]+')</b> '+esc(o)+(k===p.elegida?' <b>← elegida</b>':'')+'</div>'; }).join("")+
+        '<div class="veredicto '+(p.correcta?"si":"no")+'">'+(p.correcta?"✓ Correcta":"✗ Incorrecta · la correcta es la "+LET[p.buena-1]+")")+'</div>'+
+        '<div class="expl">'+esc(p.explicacion)+'</div>';
+    } else if(p.mia){
       cls="mia";
-      const val = borradores[p.n]!==undefined ? borradores[p.n] : p.respuesta;
-      cuerpo='<div class="quien" style="color:var(--acctext)">Su pregunta</div>'+
-        '<textarea data-n="'+p.n+'" maxlength="'+e.maxCaracteres+'" '+(e.cerrado?"disabled":"")+' placeholder="Escriba aquí su respuesta, con sus palabras…">'+esc(val)+'</textarea>'+
-        '<div class="row"><button data-guardar="'+p.n+'" '+(e.cerrado?"disabled":"")+'>Guardar respuesta</button>'+
-        (!p.respuesta.trim()&&!e.cerrado?'<button class="sec" data-soltar="'+p.n+'">Cambiar de pregunta</button>':'')+
-        '<span class="ok" id="ok'+p.n+'">'+(p.respuesta.trim()?"✓ Guardada":"")+'</span><span class="cnt" id="cnt'+p.n+'">'+val.length+" / "+e.maxCaracteres+'</span></div>';
+      const sel=seleccion[p.n]||0;
+      cuerpo='<div class="quien" style="color:var(--acctext)">Su pregunta · elija una alternativa</div>'+
+        p.opciones.map((o,i)=>'<label class="opt'+(sel===i+1?" sel":"")+'"><input type="radio" name="r'+p.n+'" data-q="'+p.n+'" value="'+(i+1)+'"'+(sel===i+1?" checked":"")+(cerrado?" disabled":"")+'><span><b>'+LET[i]+')</b> '+esc(o)+'</span></label>').join("")+
+        '<div class="row"><button data-responder="'+p.n+'" '+(cerrado||!sel?"disabled":"")+'>Enviar respuesta</button>'+
+        (!cerrado?'<button class="sec" data-soltar="'+p.n+'">Cambiar de pregunta</button>':'')+'</div>';
     } else if(p.tomada){
       cls="otro";
-      cuerpo='<div class="quien">'+esc(p.nombre)+(p.respuesta.trim()?" respondió:":" la tomó · aún sin respuesta")+'</div>'+
-        (p.respuesta.trim()?'<div class="resp">'+esc(p.respuesta)+'</div>':'');
+      cuerpo='<div class="quien">'+esc(p.nombre)+' la tomó · aún sin responder</div>';
     } else {
-      cuerpo='<div class="quien" style="color:var(--acctext)">Libre</div>'+
-        (puedeTomar?'<button data-tomar="'+p.n+'">Tomar esta pregunta</button>':'');
+      cuerpo='<div class="quien" style="color:var(--acctext)">Libre</div>'+(puedeTomar?'<button data-tomar="'+p.n+'">Tomar esta pregunta</button>':'');
     }
-    return '<div class="card q '+cls+'"><div class="num">Pregunta '+p.n+'</div><div class="stem">'+esc(p.texto)+'</div>'+cuerpo+'</div>';
+    return '<div class="card q '+cls+'"'+(p.respondida?' style="border-left-color:'+(p.correcta?"var(--ok)":"var(--bad)")+'"':'')+'><div class="num">Pregunta '+p.n+'</div><div class="stem">'+esc(p.texto)+'</div>'+cuerpo+'</div>';
   }).join("");
-
-  if(foco){ const t=document.querySelector('textarea[data-n="'+foco+'"]'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } }
 }
 
 /* --- Acciones --- */
+document.addEventListener("change", ev=>{ const t=ev.target; if(t.dataset && t.dataset.q){ seleccion[t.dataset.q]=+t.value;
+  document.querySelectorAll('input[name="r'+t.dataset.q+'"]').forEach(x=>x.closest(".opt").classList.toggle("sel",x.checked));
+  const b=document.querySelector('button[data-responder="'+t.dataset.q+'"]'); if(b) b.disabled=false; } });
 document.addEventListener("click", async ev=>{
   const b=ev.target.closest("button"); if(!b) return;
   if(b.dataset.tomar){ b.disabled=true; b.textContent="Tomando…";
-    const r=await enviar({accion:"tomar", n:+b.dataset.tomar}); if(!r.ok) alertar(r.mensaje); await cargar(true);
-    const t=document.querySelector('textarea[data-n="'+b.dataset.tomar+'"]'); if(t){ t.focus(); t.scrollIntoView({behavior:"smooth",block:"center"}); } }
-  if(b.dataset.guardar){ const n=b.dataset.guardar, t=document.querySelector('textarea[data-n="'+n+'"]');
-    if(!t.value.trim()){ alertar("Escriba su respuesta antes de guardar."); return; }
-    b.disabled=true; b.textContent="Guardando…";
-    const r=await enviar({accion:"guardar", n:+n, respuesta:t.value});
-    if(r.ok){ delete borradores[n]; await cargar(true); const ok=$("#ok"+n); if(ok) ok.textContent="✓ Guardada"; }
-    else { alertar(r.mensaje); b.disabled=false; b.textContent="Guardar respuesta"; } }
+    const r=await enviar({accion:"tomar", n:+b.dataset.tomar}); if(!r.ok) alert(r.mensaje); await cargar(true); }
+  if(b.dataset.responder){ const n=+b.dataset.responder, alt=seleccion[n]; if(!alt) return;
+    if(!confirm("¿Enviar la alternativa "+LET[alt-1]+")? Después no podrá cambiarla.")) return;
+    b.disabled=true; b.textContent="Enviando…";
+    const r=await enviar({accion:"responder", n, alternativa:alt}); if(!r.ok) alert(r.mensaje);
+    delete seleccion[n]; await cargar(true);
+    const c=document.querySelectorAll(".q")[n-1]; if(c) c.scrollIntoView({behavior:"smooth",block:"center"}); }
   if(b.dataset.soltar){ b.disabled=true; const r=await enviar({accion:"soltar", n:+b.dataset.soltar});
-    if(!r.ok) alertar(r.mensaje); delete borradores[b.dataset.soltar]; await cargar(true); }
+    if(!r.ok) alert(r.mensaje); delete seleccion[b.dataset.soltar]; await cargar(true); }
 });
-document.addEventListener("input", ev=>{ const t=ev.target; if(t.dataset && t.dataset.n){ const c=$("#cnt"+t.dataset.n); if(c) c.textContent=t.value.length+" / "+EST.maxCaracteres;
-  const ok=$("#ok"+t.dataset.n); if(ok) ok.textContent="Sin guardar"; } });
-function alertar(m){ window.alert(m); }
 
 $("#rut").addEventListener("blur",()=>{ if(rutValido($("#rut").value)) $("#rut").value=formatoRut($("#rut").value); });
 $("#rut").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#btnEntrar").click(); });
@@ -222,10 +261,7 @@ $("#btnEntrar").addEventListener("click", async ()=>{
     clearInterval(timer); timer=setInterval(()=>{ if(!document.hidden) cargar(true); },30000); }
 });
 $("#btnActualizar").addEventListener("click",()=>cargar(true));
-$("#btnSalir").addEventListener("click",()=>{ const pend=[...document.querySelectorAll("textarea[data-n]")].some(t=>$("#ok"+t.dataset.n)?.textContent==="Sin guardar");
-  if(pend && !confirm("Tiene una respuesta sin guardar. ¿Salir igual?")) return;
-  try{ localStorage.removeItem("ctxnt_grupos_rut"); }catch(e){} location.reload(); });
-window.addEventListener("beforeunload",e=>{ if([...document.querySelectorAll('[id^="ok"]')].some(x=>x.textContent==="Sin guardar")){ e.preventDefault(); e.returnValue=""; } });
+$("#btnSalir").addEventListener("click",()=>{ try{ localStorage.removeItem("ctxnt_grupos_rut"); }catch(e){} location.reload(); });
 
 if(DEMO) $("#demoBanner").classList.remove("hidden");
 try{ const r=localStorage.getItem("ctxnt_grupos_rut"); if(r) $("#rut").value=r; }catch(e){}
