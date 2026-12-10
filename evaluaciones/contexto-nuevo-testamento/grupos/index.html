@@ -70,7 +70,7 @@ a{color:var(--acctext);font-weight:700}
 </style>
 </head>
 <body>
-<div id="demoBanner" class="demo hidden">MODO DEMOSTRACIÓN: nada se guarda (falta conectar la URL de Google). RUT de prueba: 11.111.111-1</div>
+<div id="demoBanner" class="demo hidden">MODO DEMOSTRACIÓN: nada se guarda (falta conectar la URL de Google). RUT de prueba: 11.111.111-1 (grupo) · 22.222.222-2 (individual) · 33.333.333-3 (pareja)</div>
 
 <!-- Ingreso -->
 <div id="scrLogin" class="wrap">
@@ -153,36 +153,48 @@ const DEMO_Q=[
  {t:"¿Qué emperador gobernaba cuando nació Jesús?",o:["Nerón","Tito","Octavio Augusto","Domiciano"],c:3,e:"Octavio Augusto (cf. Lc 2:1)."},
  {t:"¿Cuál era la principal actividad de Galilea?",o:["La minería","La agricultura y la pesca","El comercio marítimo","La fabricación de armas"],c:2,e:"Galilea era fundamentalmente agrícola."},
  {t:"¿Qué enseña la lectura sobre Leví y Zebedeo?",o:["Que eran esclavos","Que eran sacerdotes","Que su trabajo requería cierta capacidad","Que no sabían hacer nada"],c:3,e:"Llevaban cuentas y negocios: no eran simplemente «incultos»."}];
-const DEMO_SINT=[{nombre:"Marcela Gutiérrez",texto:"Me llamó la atención que los pastores eran despreciados y considerados ladrones por ser tan pobres."}];
-const DEMO_DB={1:{nombre:"Marcela Gutiérrez",elegida:2},3:{nombre:"Sonia Líbano",elegida:2},6:{nombre:"Noemí Quinchavil",elegida:0}};
+const PERFILES={
+ "111111111":{yo:"Alumno de prueba",grupo:"Grupo 1 (demostración)",meta:8,max:2,
+   companeros:["Alumno de prueba","Marcela Gutiérrez","Sonia Líbano","Noemí Quinchavil","Valeria Ramírez","Dante Segura"],
+   db:{1:{nombre:"Marcela Gutiérrez",elegida:2},3:{nombre:"Sonia Líbano",elegida:2},6:{nombre:"Noemí Quinchavil",elegida:0}},
+   sint:[{nombre:"Marcela Gutiérrez",texto:"Me llamó la atención que los pastores eran despreciados y considerados ladrones por ser tan pobres."}]},
+ "222222222":{yo:"Alumna individual (prueba)",grupo:"Trabajo individual (demostración)",meta:5,max:5,
+   companeros:["Alumna individual (prueba)"],db:{},sint:[]},
+ "333333333":{yo:"Jaime González (prueba)",grupo:"Trabajo en pareja (demostración)",meta:6,max:3,
+   companeros:["Jaime González (prueba)","Myriam Sandoval"],
+   db:{2:{nombre:"Myriam Sandoval",elegida:3},5:{nombre:"Myriam Sandoval",elegida:2}},
+   sint:[{nombre:"Myriam Sandoval",texto:"Me llamó la atención que los publicanos compraban el derecho a cobrar impuestos y se enriquecían con su propio pueblo."}]}
+};
+let P=null;
 function notaDe(c,m){ const p=m?c/m:0; return Math.round(p<=.4? 1+59*(p/.4) : 60+40*(p-.4)/.6); }
 function demoEstado(){
-  const preg=DEMO_Q.map((q,i)=>{ const f=DEMO_DB[i+1], o={n:i+1,texto:q.t,tomada:!!f};
-    if(f){ o.nombre=f.nombre; o.mia=f.nombre==="Alumno de prueba"; o.respondida=f.elegida>0;
+  const preg=DEMO_Q.map((q,i)=>{ const f=P.db[i+1], o={n:i+1,texto:q.t,tomada:!!f};
+    if(f){ o.nombre=f.nombre; o.mia=f.nombre===P.yo; o.respondida=f.elegida>0;
       if(o.mia||o.respondida) o.opciones=q.o;
       if(o.respondida){ o.elegida=f.elegida; o.correcta=f.elegida===q.c; o.buena=q.c; o.explicacion=q.e; } }
     return o; });
-  const resp=preg.filter(p=>p.respondida), corr=resp.filter(p=>p.correcta).length, nota=notaDe(corr,8);
-  return {ok:true,sintesis:DEMO_SINT.map(x=>({nombre:x.nombre,texto:x.texto,mia:x.nombre==="Alumno de prueba"})),sintMax:220,sintMinPalabras:8,nombre:"Alumno de prueba",grupo:"Grupo 1 (demostración)",lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:8,max:2,
-    companeros:["Alumno de prueba","Marcela Gutiérrez","Sonia Líbano","Noemí Quinchavil","Valeria Ramírez","Dante Segura"],preguntas:preg,
-    resumen:{respondidas:resp.length,correctas:corr,meta:8,nota:nota,aporte:Math.round(nota*.35*10)/10,completo:resp.length>=8,cerrado:false},
+  const resp=preg.filter(p=>p.respondida), corr=resp.filter(p=>p.correcta).length, nota=notaDe(corr,P.meta);
+  return {ok:true,sintesis:P.sint.map(x=>({nombre:x.nombre,texto:x.texto,mia:x.nombre===P.yo})),sintMax:220,sintMinPalabras:8,nombre:P.yo,grupo:P.grupo,lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:P.meta,max:P.max,
+    companeros:P.companeros,preguntas:preg,
+    resumen:{respondidas:resp.length,correctas:corr,meta:P.meta,nota:nota,aporte:Math.round(nota*.35*10)/10,completo:resp.length>=P.meta,cerrado:false},
     exigencia:.4,peso:.35,notaMax:100,notaAprob:60,cierreTexto:"23-12-2026 a las 23:59"};
 }
 function demoAccion(d){
-  const t=DEMO_DB;
+  const t=P.db;
   if(d.accion==="tomar"){ if(t[d.n]) return {ok:false,mensaje:"Otro compañero ya tomó esa pregunta."};
-    if(Object.values(t).filter(x=>x.nombre==="Alumno de prueba").length>=2) return {ok:false,mensaje:"Ya tomó las 2 preguntas que le corresponden."};
-    t[d.n]={nombre:"Alumno de prueba",elegida:0}; return {ok:true}; }
+    if(Object.values(t).filter(x=>x.nombre===P.yo).length>=P.max) return {ok:false,mensaje:"Ya tomó las "+P.max+" preguntas que le corresponden."};
+    if(Object.keys(t).length>=P.meta) return {ok:false,mensaje:"Ya se tomaron todas las preguntas que deben responder."};
+    t[d.n]={nombre:P.yo,elegida:0}; return {ok:true}; }
   if(d.accion==="responder"){ t[d.n].elegida=d.alternativa; return {ok:true,correcta:d.alternativa===DEMO_Q[d.n-1].c}; }
   if(d.accion==="soltar"){ delete t[d.n]; return {ok:true}; }
   if(d.accion==="sintesis"){ if(d.texto.split(/\s+/).length<8) return {ok:false,mensaje:"Escriba una oración más completa (al menos 8 palabras)."};
     if(/estaba bueno|me gust|me encant|lindo|interesante/i.test(d.texto)&&d.texto.split(/\s+/).length<14) return {ok:false,mensaje:"Evite comentarios generales como «estaba bueno» o «me gustó». Describa qué le llamó la atención."};
-    const f=DEMO_SINT.find(x=>x.nombre==="Alumno de prueba"); if(f) f.texto=d.texto; else DEMO_SINT.push({nombre:"Alumno de prueba",texto:d.texto}); return {ok:true}; }
+    const f=P.sint.find(x=>x.nombre===P.yo); if(f) f.texto=d.texto; else P.sint.push({nombre:P.yo,texto:d.texto}); return {ok:true}; }
 }
 
 /* --- Servidor --- */
 async function pedirEstado(){
-  if(DEMO){ if(limpiarRut(RUT)!=="111111111") return {ok:false,mensaje:"En modo demostración use el RUT 11.111.111-1."}; return demoEstado(); }
+  if(DEMO){ P=PERFILES[limpiarRut(RUT)]; if(!P) return {ok:false,mensaje:"En modo demostración use 11.111.111-1 (grupo), 22.222.222-2 (individual) o 33.333.333-3 (pareja)."}; return demoEstado(); }
   const r=await fetch(URL_GOOGLE+"?accion=estado&rut="+encodeURIComponent(RUT)+"&t="+Date.now()); return await r.json();
 }
 async function enviar(d){
