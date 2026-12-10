@@ -171,8 +171,8 @@ function demoEstado(){
   const resp=preg.filter(p=>p.respondida), corr=resp.filter(p=>p.correcta).length, nota=notaDe(corr,P.meta);
   return {ok:true,sintesis:P.sint.map(x=>({nombre:x.nombre,texto:x.texto,linea:x.linea,mia:x.nombre===P.yo})),lineas:P.lineas,tipo:P.tipo,sintMax:220,sintMinPalabras:8,nombre:P.yo,grupo:P.grupo,lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:P.meta,max:P.max,
     companeros:P.companeros,preguntas:preg,
-    resumen:{respondidas:resp.length,correctas:corr,meta:P.meta,nota:nota,aporte:Math.round(nota*.35*10)/10,completo:resp.length>=P.meta,cerrado:false},
-    exigencia:.4,peso:.35,notaMax:100,notaAprob:60,cierreTexto:"23-12-2026 a las 23:59"};
+    resumen:{respondidas:resp.length,correctas:corr,meta:P.meta,nota:nota,aporte:Math.round(nota*.4*10)/10,completo:resp.length>=P.meta,cerrado:false},
+    exigencia:.4,peso:.4,notaMax:100,notaAprob:60,cierreTexto:"23-12-2026 a las 23:59"};
 }
 function demoAccion(d){
   const t=P.db;
