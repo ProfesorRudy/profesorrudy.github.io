@@ -64,6 +64,8 @@ a{color:var(--acctext);font-weight:700}
 .nota{display:flex;flex-wrap:wrap;gap:10px 34px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .nota div span{display:block;font-family:'Source Serif 4',Georgia,serif;font-size:36px;font-weight:600;line-height:1}
 .nota div small{color:var(--muted);font-size:13px}
+.sint li{margin:6px 0} .sint li b{color:var(--acctext)}
+.sint input{margin-top:6px}
 .plazo{margin-top:12px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--acc) 18%,var(--card));border:1px solid var(--acc);font-weight:700;font-size:15px}
 </style>
 </head>
@@ -81,6 +83,7 @@ a{color:var(--acctext);font-weight:700}
       <li>Lea primero la lectura de su grupo.</li>
       <li>Cada pregunta se responde <b>una sola vez</b>: no se puede cambiar después de enviar.</li>
       <li>Todos los integrantes reciben la misma nota: la del grupo.</li>
+      <li>Además, cada uno escribe una <b>síntesis de una línea</b>: algo concreto de la lectura que le llamó la atención.</li>
     </ul>
     <div class="plazo" id="plazoLogin">Plazo: miércoles 23 de diciembre a las 23:59.</div>
     <label for="rut">Su RUT</label>
@@ -103,6 +106,18 @@ a{color:var(--acctext);font-weight:700}
       <div class="small muted" id="progTxt" style="margin-top:6px"></div>
       <div class="small" id="aviso" style="margin-top:8px"></div>
       <div class="nota" id="notaBox"></div>
+    </div>
+    <div class="card sint" id="sintCard">
+      <div class="eyebrow">Síntesis del grupo</div>
+      <p class="small muted" style="margin:6px 0 4px">Cada integrante escribe <b>una línea</b> sobre algo concreto de la lectura que le llamó la atención, y lo describe. No sirven comentarios generales como «estaba bueno» o «me gustó».<br>
+      <i>Ejemplo: «Me llamó la atención que los publicanos compraban el derecho a cobrar impuestos y cobraban de más a su propio pueblo.»</i></p>
+      <ul id="sintLista" style="padding-left:20px;margin:10px 0"></ul>
+      <div id="sintForm">
+        <label for="sintTxt" style="margin-top:6px" id="sintLabel">Su síntesis</label>
+        <input type="text" id="sintTxt" maxlength="220" placeholder="Escriba aquí, en una línea, qué le llamó la atención de la lectura…">
+        <div class="row"><button id="btnSint">Guardar síntesis</button><span class="ok" id="sintOk"></span><span class="cnt" id="sintCnt">0 / 220</span></div>
+        <div class="err" id="sintErr"></div>
+      </div>
     </div>
     <div id="lista"></div>
     <p class="small muted" style="text-align:center;margin-top:24px">La página se actualiza sola cada 30 segundos para mostrar lo que van respondiendo sus compañeros.</p>
@@ -138,6 +153,7 @@ const DEMO_Q=[
  {t:"¿Qué emperador gobernaba cuando nació Jesús?",o:["Nerón","Tito","Octavio Augusto","Domiciano"],c:3,e:"Octavio Augusto (cf. Lc 2:1)."},
  {t:"¿Cuál era la principal actividad de Galilea?",o:["La minería","La agricultura y la pesca","El comercio marítimo","La fabricación de armas"],c:2,e:"Galilea era fundamentalmente agrícola."},
  {t:"¿Qué enseña la lectura sobre Leví y Zebedeo?",o:["Que eran esclavos","Que eran sacerdotes","Que su trabajo requería cierta capacidad","Que no sabían hacer nada"],c:3,e:"Llevaban cuentas y negocios: no eran simplemente «incultos»."}];
+const DEMO_SINT=[{nombre:"Marcela Gutiérrez",texto:"Me llamó la atención que los pastores eran despreciados y considerados ladrones por ser tan pobres."}];
 const DEMO_DB={1:{nombre:"Marcela Gutiérrez",elegida:2},3:{nombre:"Sonia Líbano",elegida:2},6:{nombre:"Noemí Quinchavil",elegida:0}};
 function notaDe(c,m){ const p=m?c/m:0; return Math.round(p<=.4? 1+59*(p/.4) : 60+40*(p-.4)/.6); }
 function demoEstado(){
@@ -147,7 +163,7 @@ function demoEstado(){
       if(o.respondida){ o.elegida=f.elegida; o.correcta=f.elegida===q.c; o.buena=q.c; o.explicacion=q.e; } }
     return o; });
   const resp=preg.filter(p=>p.respondida), corr=resp.filter(p=>p.correcta).length, nota=notaDe(corr,8);
-  return {ok:true,nombre:"Alumno de prueba",grupo:"Grupo 1 (demostración)",lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:8,max:2,
+  return {ok:true,sintesis:DEMO_SINT.map(x=>({nombre:x.nombre,texto:x.texto,mia:x.nombre==="Alumno de prueba"})),sintMax:220,sintMinPalabras:8,nombre:"Alumno de prueba",grupo:"Grupo 1 (demostración)",lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:8,max:2,
     companeros:["Alumno de prueba","Marcela Gutiérrez","Sonia Líbano","Noemí Quinchavil","Valeria Ramírez","Dante Segura"],preguntas:preg,
     resumen:{respondidas:resp.length,correctas:corr,meta:8,nota:nota,aporte:Math.round(nota*.35*10)/10,completo:resp.length>=8,cerrado:false},
     exigencia:.4,peso:.35,notaMax:100,notaAprob:60,cierreTexto:"23-12-2026 a las 23:59"};
@@ -159,6 +175,9 @@ function demoAccion(d){
     t[d.n]={nombre:"Alumno de prueba",elegida:0}; return {ok:true}; }
   if(d.accion==="responder"){ t[d.n].elegida=d.alternativa; return {ok:true,correcta:d.alternativa===DEMO_Q[d.n-1].c}; }
   if(d.accion==="soltar"){ delete t[d.n]; return {ok:true}; }
+  if(d.accion==="sintesis"){ if(d.texto.split(/\s+/).length<8) return {ok:false,mensaje:"Escriba una oración más completa (al menos 8 palabras)."};
+    if(/estaba bueno|me gust|me encant|lindo|interesante/i.test(d.texto)&&d.texto.split(/\s+/).length<14) return {ok:false,mensaje:"Evite comentarios generales como «estaba bueno» o «me gustó». Describa qué le llamó la atención."};
+    const f=DEMO_SINT.find(x=>x.nombre==="Alumno de prueba"); if(f) f.texto=d.texto; else DEMO_SINT.push({nombre:"Alumno de prueba",texto:d.texto}); return {ok:true}; }
 }
 
 /* --- Servidor --- */
@@ -204,6 +223,13 @@ function pintar(){
     '<div><span>'+String(R.aporte).replace(".",",")+'</span><small>aporte al promedio ('+Math.round(e.peso*100)+' %)</small></div>'+
     (R.completo||cerrado?'':'<p class="small muted" style="flex-basis:100%;margin:0">Las preguntas que falten por responder cuentan como incorrectas. Exigencia: '+Math.round(e.exigencia*100)+' % para nota '+e.notaAprob+'.</p>');
   const puedeTomar=!cerrado && mias<e.max && tomadas<e.meta;
+  const sm=e.sintesis.find(x=>x.mia);
+  $("#sintLista").innerHTML = e.sintesis.length ? e.sintesis.map(x=>'<li><b>'+esc(x.nombre)+':</b> '+esc(x.texto)+'</li>').join("") : '<li class="muted" style="list-style:none;margin-left:-20px">Aún nadie ha escrito su síntesis.</li>';
+  $("#sintLabel").textContent = sm ? "Su síntesis (puede corregirla hasta el plazo)" : "Su síntesis";
+  const inp=$("#sintTxt"); if(document.activeElement!==inp && !inp.dataset.editado){ inp.value = sm ? sm.texto : ""; }
+  $("#sintCnt").textContent=inp.value.length+" / "+e.sintMax;
+  $("#sintOk").textContent = sm && !inp.dataset.editado ? "✓ Guardada" : (inp.dataset.editado?"Sin guardar":"");
+  $("#sintForm").classList.toggle("hidden", cerrado);
 
   $("#lista").innerHTML=e.preguntas.map(p=>{
     let cls="libre", cuerpo="";
@@ -249,6 +275,16 @@ document.addEventListener("click", async ev=>{
     if(!r.ok) alert(r.mensaje); delete seleccion[b.dataset.soltar]; await cargar(true); }
 });
 
+$("#sintTxt").addEventListener("input",()=>{ const i=$("#sintTxt"); i.dataset.editado="1"; $("#sintCnt").textContent=i.value.length+" / "+(EST?EST.sintMax:220); $("#sintOk").textContent="Sin guardar"; $("#sintErr").textContent=""; });
+$("#sintTxt").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#btnSint").click(); });
+$("#btnSint").addEventListener("click", async ()=>{
+  const i=$("#sintTxt"), t=i.value.replace(/\s+/g," ").trim(), b=$("#btnSint");
+  if(!t){ $("#sintErr").textContent="Escriba su síntesis antes de guardar."; return; }
+  b.disabled=true; b.textContent="Guardando…";
+  const r=await enviar({accion:"sintesis", texto:t}); b.disabled=false; b.textContent="Guardar síntesis";
+  if(!r.ok){ $("#sintErr").textContent=r.mensaje; return; }
+  delete i.dataset.editado; i.blur(); await cargar(true);
+});
 $("#rut").addEventListener("blur",()=>{ if(rutValido($("#rut").value)) $("#rut").value=formatoRut($("#rut").value); });
 $("#rut").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#btnEntrar").click(); });
 $("#btnEntrar").addEventListener("click", async ()=>{
