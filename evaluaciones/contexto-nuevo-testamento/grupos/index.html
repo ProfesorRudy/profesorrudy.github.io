@@ -76,7 +76,7 @@ a{color:var(--acctext);font-weight:700}
   <div class="eyebrow">Contexto del Nuevo Testamento · Trabajo en grupo</div>
   <h1 style="margin-top:6px">Lecturas complementarias</h1>
   <div class="card">
-    <p style="margin-top:0">Cada integrante del grupo <b>elige una pregunta libre</b> de la lectura de su grupo y la responde (alternativas). Así, entre todos, el grupo completa el cuestionario. Al responder verá de inmediato si acertó, y el grupo verá su <b>nota grupal</b> actualizada.</p>
+    <p style="margin-top:0">Cada integrante del grupo <b>elige dos preguntas libres</b> de la lectura de su grupo y las responde (alternativas). Así, entre todos, el grupo completa el cuestionario. Al responder verá de inmediato si acertó, y el grupo verá su <b>nota grupal</b> actualizada.</p>
     <ul class="small" style="padding-left:20px;margin:8px 0">
       <li>Lea primero la lectura de su grupo.</li>
       <li>Cada pregunta se responde <b>una sola vez</b>: no se puede cambiar después de enviar.</li>
@@ -146,16 +146,16 @@ function demoEstado(){
       if(o.mia||o.respondida) o.opciones=q.o;
       if(o.respondida){ o.elegida=f.elegida; o.correcta=f.elegida===q.c; o.buena=q.c; o.explicacion=q.e; } }
     return o; });
-  const resp=preg.filter(p=>p.respondida), corr=resp.filter(p=>p.correcta).length, nota=notaDe(corr,6);
-  return {ok:true,nombre:"Alumno de prueba",grupo:"Grupo 1 (demostración)",lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:6,max:1,
+  const resp=preg.filter(p=>p.respondida), corr=resp.filter(p=>p.correcta).length, nota=notaDe(corr,8);
+  return {ok:true,nombre:"Alumno de prueba",grupo:"Grupo 1 (demostración)",lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:8,max:2,
     companeros:["Alumno de prueba","Marcela Gutiérrez","Sonia Líbano","Noemí Quinchavil","Valeria Ramírez","Dante Segura"],preguntas:preg,
-    resumen:{respondidas:resp.length,correctas:corr,meta:6,nota:nota,aporte:Math.round(nota*.35*10)/10,completo:resp.length>=6,cerrado:false},
+    resumen:{respondidas:resp.length,correctas:corr,meta:8,nota:nota,aporte:Math.round(nota*.35*10)/10,completo:resp.length>=8,cerrado:false},
     exigencia:.4,peso:.35,notaMax:100,notaAprob:60,cierreTexto:"23-12-2026 a las 23:59"};
 }
 function demoAccion(d){
   const t=DEMO_DB;
   if(d.accion==="tomar"){ if(t[d.n]) return {ok:false,mensaje:"Otro compañero ya tomó esa pregunta."};
-    if(Object.values(t).some(x=>x.nombre==="Alumno de prueba")) return {ok:false,mensaje:"Usted ya tomó una pregunta. Cada integrante responde una."};
+    if(Object.values(t).filter(x=>x.nombre==="Alumno de prueba").length>=2) return {ok:false,mensaje:"Ya tomó las 2 preguntas que le corresponden."};
     t[d.n]={nombre:"Alumno de prueba",elegida:0}; return {ok:true}; }
   if(d.accion==="responder"){ t[d.n].elegida=d.alternativa; return {ok:true,correcta:d.alternativa===DEMO_Q[d.n-1].c}; }
   if(d.accion==="soltar"){ delete t[d.n]; return {ok:true}; }
