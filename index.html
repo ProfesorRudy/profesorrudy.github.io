@@ -1161,7 +1161,9 @@ function renderTrabajoGrupo() {
           '<div class="material-icon">' + (iconos[m.tipo] || ICONS.filePdf) + '</div>' +
           '<div class="material-info"><div class="material-nombre">' + m.titulo + pillNuevo(kGrp(curso, m)) + '</div>' +
           '<div class="material-desc">' + (m.desc || '') + '</div></div>' +
-          '<a class="btn-descargar" href="' + m.url + '" target="_blank" rel="noopener" download>' + ICONS.download + '<span>Descargar</span></a>' +
+          (m.tipo === 'link'
+            ? '<a class="btn-descargar" href="' + m.url + '" target="_blank" rel="noopener">' + ICONS.external + '<span>Abrir</span></a>'
+            : '<a class="btn-descargar" href="' + m.url + '" target="_blank" rel="noopener" download>' + ICONS.download + '<span>Descargar</span></a>') +
           '</div>';
       }
     }
