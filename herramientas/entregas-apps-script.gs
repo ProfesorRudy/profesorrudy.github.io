@@ -349,7 +349,7 @@ function leerDatos() {
   const cab = hojaNotas && hojaNotas.getLastColumn()
     ? hojaNotas.getRange(1, 1, 1, hojaNotas.getLastColumn()).getDisplayValues()[0].map(textoPlano) : [];
   const col = (nombre, porDefecto) => { const i = cab.findIndex(h => h.indexOf(nombre) === 0); return i > -1 ? i : porDefecto; };
-  const cN = { rut: col('rut', 0), curso: col('curso', 2), t1: col('trabajo 1', 3), t2: col('trabajo 2', 4), t3: col('trabajo 3', -1),
+  const cN = { rut: col('rut', 0), curso: col('curso', 2), t1: col('trabajo 1', 3), t2: col('trabajo 2', 4), t3: col('trabajo 3', -1), t4: col('trabajo 4', -1),
     ex: col('examen', 5), nf: col('nota final', 6), estado: col('estado', 7) };
   for (const f of tabla('Notas')) {
     const a = datos.alumnos[normRut(f[cN.rut])];
@@ -357,6 +357,7 @@ function leerDatos() {
     if (!a || !curso) continue;
     a.cursos[curso] = { t1: nota(f[cN.t1]), t2: nota(f[cN.t2]), ex: nota(f[cN.ex]), notaFinal: nota(f[cN.nf]) };
     if (cN.t3 > -1) a.cursos[curso].t3 = nota(f[cN.t3]);
+    if (cN.t4 > -1) a.cursos[curso].t4 = nota(f[cN.t4]);
     if (/cursada/i.test(f[cN.estado])) { a.cursadas.push(curso); cursada[curso] = true; } else cursando[curso] = true;
   }
   datos.cursosCursados = Object.keys(cursada).filter(c => !cursando[c]);
