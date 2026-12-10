@@ -481,6 +481,7 @@ a.btn-descargar:hover { background: linear-gradient(180deg, var(--blue-500), var
 .notas-grid-2 { grid-template-columns: repeat(2, 1fr); }
 .notas-grid-4 { grid-template-columns: repeat(4, 1fr); }
 .notas-grid-5 { grid-template-columns: repeat(5, 1fr); }
+.notas-grid-6 { grid-template-columns: repeat(3, 1fr); }
 .grupo-titulo {
   font-size: 0.78rem; font-weight: 700; color: var(--ink-400); text-transform: uppercase; letter-spacing: 0.8px;
   margin: 4px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
@@ -1219,17 +1220,19 @@ function tarjetaCurso(curso, n) {
 
 /* Una materia se considera cursada cuando ya tiene promedio final registrado. */
 /* Nombres de las notas por curso (en el portal del alumno y en el panel).
-   t1 = columna "Trabajo 1", t2 = "Trabajo 2", t3 = "Trabajo 3", ex = "Examen" de la pestaña Notas.
+   t1 = columna "Trabajo 1", t2 = "Trabajo 2", t3 = "Trabajo 3", t4 = "Trabajo 4", ex = "Examen" de la pestaña Notas.
    Un curso que no aparece aquí usa los nombres de siempre. */
 const NOMBRES_NOTAS = {
   "Filosofía Antigua y Medieval": { t1: "Presocráticos", t2: "Mito de la caverna", t3: "Ficha de ejercicios", ex: "Examen" },
-  "Evangelio de Lucas": { t1: "Relato de la infancia", ex: "Trabajo en grupo" }
+  "Evangelio de Lucas": { t1: "Relato de la infancia", ex: "Trabajo en grupo" },
+  "Contexto del Nuevo Testamento": { t1: "Cuestionario 1", t2: "Cuestionario 2", t3: "Cuestionario 3", t4: "Cuestionario 4", ex: "Trabajo en grupo" }
 };
 const CURSOS_SIN_TRABAJO2 = ["Ética del Nuevo Testamento", "Ética del A.T.", "Evangelio de Lucas"];
 /* Ponderación del promedio por curso (en %). "asistencia" usa el porcentaje de la pestaña Asist.
    Mientras no haya nota final, el promedio se calcula con las notas disponibles según estos pesos. */
 const PONDERACIONES = {
-  "Evangelio de Lucas": { t1: 35, ex: 35, asistencia: 30 }
+  "Evangelio de Lucas": { t1: 35, ex: 35, asistencia: 30 },
+  "Contexto del Nuevo Testamento": { t1: 7.5, t2: 7.5, t3: 7.5, t4: 7.5, ex: 40, asistencia: 30 }
 };
 function ponderacionCurso(curso) {
   const k = Object.keys(PONDERACIONES).find(c => claveTexto(c) === claveTexto(curso));
@@ -1256,20 +1259,22 @@ function textoPonderacion(curso) {
 /* Cursos en que la asistencia cuenta para la nota final: en ellos se muestra el
    porcentaje de asistencia junto a las notas (en el portal del alumno y en el panel).
    El porcentaje se calcula solo, desde la pestaña "Asist." del curso. */
-const CURSOS_CON_ASISTENCIA_EN_NOTAS = ["Filosofía Antigua y Medieval", "Evangelio de Lucas"];
+const CURSOS_CON_ASISTENCIA_EN_NOTAS = ["Filosofía Antigua y Medieval", "Evangelio de Lucas", "Contexto del Nuevo Testamento"];
 function asistenciaEnNotas(curso) {
   return CURSOS_CON_ASISTENCIA_EN_NOTAS.some(c => claveTexto(c) === claveTexto(curso));
 }
 function fmtAsistencia(p) { return (p === null || p === undefined) ? '—' : p + '%'; }
 function nombresNotas(curso) {
   const k = Object.keys(NOMBRES_NOTAS).find(c => claveTexto(c) === claveTexto(curso));
-  return Object.assign({ t1: 'Trabajo 1', t2: 'Trabajo 2', t3: 'Trabajo 3', ex: 'Examen' }, k ? NOMBRES_NOTAS[k] : {});
+  return Object.assign({ t1: 'Trabajo 1', t2: 'Trabajo 2', t3: 'Trabajo 3', t4: 'Trabajo 4', ex: 'Examen' }, k ? NOMBRES_NOTAS[k] : {});
 }
 /* Qué notas se muestran en un curso: Trabajo 3 solo si el curso le dio nombre o algún alumno tiene esa nota. */
 function camposNotas(curso, listaNotas) {
   const nombrada = Object.keys(NOMBRES_NOTAS).some(c => claveTexto(c) === claveTexto(curso) && NOMBRES_NOTAS[c].t3);
   const conT3 = nombrada || listaNotas.some(n => n && n.t3 !== null && n.t3 !== undefined);
-  return ['t1', ...(CURSOS_SIN_TRABAJO2.includes(curso) ? [] : ['t2']), ...(conT3 ? ['t3'] : []), 'ex'];
+  const nombrada4 = Object.keys(NOMBRES_NOTAS).some(c => claveTexto(c) === claveTexto(curso) && NOMBRES_NOTAS[c].t4);
+  const conT4 = nombrada4 || listaNotas.some(n => n && n.t4 !== null && n.t4 !== undefined);
+  return ['t1', ...(CURSOS_SIN_TRABAJO2.includes(curso) ? [] : ['t2']), ...(conT3 ? ['t3'] : []), ...(conT4 ? ['t4'] : []), 'ex'];
 }
 
 function estaCursada(n) {
@@ -1390,7 +1395,7 @@ function kMat(curso, m) { return 'mat:' + huella([curso, m.titulo, m.url].join('
 function kTar(curso, t) { return 'tar:' + huella([curso, t.titulo, t.fecha, t.url].join('|')); }
 function kGrp(curso, m) { return 'grp:' + huella([curso, m.titulo, m.url].join('|')); }
 function kNot(curso, n) {
-  const v = [n.t1, n.t2, n.t3, n.ex, n.notaFinal];
+  const v = [n.t1, n.t2, n.t3, n.t4, n.ex, n.notaFinal];
   return v.some(x => x !== null && x !== undefined) ? 'not:' + huella(curso + '|' + v.join(',')) : null;
 }
 function kObc(curso, o) { return 'obc:' + huella([curso, o.fecha, cortoTexto(o.texto)].join('|')); }
