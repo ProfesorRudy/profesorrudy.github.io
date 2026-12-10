@@ -108,16 +108,11 @@ a{color:var(--acctext);font-weight:700}
       <div class="nota" id="notaBox"></div>
     </div>
     <div class="card sint" id="sintCard">
-      <div class="eyebrow">Síntesis del grupo</div>
-      <p class="small muted" style="margin:6px 0 4px">Cada integrante escribe <b>una línea</b> sobre algo concreto de la lectura que le llamó la atención, y lo describe. No sirven comentarios generales como «estaba bueno» o «me gustó».<br>
+      <div class="eyebrow" id="sintTit">Síntesis del grupo</div>
+      <p class="small muted" style="margin:6px 0 4px"><span id="sintInstr">Cada integrante escribe <b>una línea</b> sobre algo concreto de la lectura que le llamó la atención, y lo describe.</span> No sirven comentarios generales como «estaba bueno» o «me gustó».<br>
       <i>Ejemplo: «Me llamó la atención que los publicanos compraban el derecho a cobrar impuestos y cobraban de más a su propio pueblo.»</i></p>
       <ul id="sintLista" style="padding-left:20px;margin:10px 0"></ul>
-      <div id="sintForm">
-        <label for="sintTxt" style="margin-top:6px" id="sintLabel">Su síntesis</label>
-        <input type="text" id="sintTxt" maxlength="220" placeholder="Escriba aquí, en una línea, qué le llamó la atención de la lectura…">
-        <div class="row"><button id="btnSint">Guardar síntesis</button><span class="ok" id="sintOk"></span><span class="cnt" id="sintCnt">0 / 220</span></div>
-        <div class="err" id="sintErr"></div>
-      </div>
+      <div id="sintMias"></div>
     </div>
     <div id="lista"></div>
     <p class="small muted" style="text-align:center;margin-top:24px">La página se actualiza sola cada 30 segundos para mostrar lo que van respondiendo sus compañeros.</p>
@@ -154,16 +149,16 @@ const DEMO_Q=[
  {t:"¿Cuál era la principal actividad de Galilea?",o:["La minería","La agricultura y la pesca","El comercio marítimo","La fabricación de armas"],c:2,e:"Galilea era fundamentalmente agrícola."},
  {t:"¿Qué enseña la lectura sobre Leví y Zebedeo?",o:["Que eran esclavos","Que eran sacerdotes","Que su trabajo requería cierta capacidad","Que no sabían hacer nada"],c:3,e:"Llevaban cuentas y negocios: no eran simplemente «incultos»."}];
 const PERFILES={
- "111111111":{yo:"Alumno de prueba",grupo:"Grupo 1 (demostración)",meta:8,max:2,
+ "111111111":{tipo:"grupo",lineas:1,yo:"Alumno de prueba",grupo:"Grupo 1 (demostración)",meta:8,max:2,
    companeros:["Alumno de prueba","Marcela Gutiérrez","Sonia Líbano","Noemí Quinchavil","Valeria Ramírez","Dante Segura"],
    db:{1:{nombre:"Marcela Gutiérrez",elegida:2},3:{nombre:"Sonia Líbano",elegida:2},6:{nombre:"Noemí Quinchavil",elegida:0}},
-   sint:[{nombre:"Marcela Gutiérrez",texto:"Me llamó la atención que los pastores eran despreciados y considerados ladrones por ser tan pobres."}]},
- "222222222":{yo:"Alumna individual (prueba)",grupo:"Trabajo individual (demostración)",meta:5,max:5,
+   sint:[{nombre:"Marcela Gutiérrez",linea:1,texto:"Me llamó la atención que los pastores eran despreciados y considerados ladrones por ser tan pobres."}]},
+ "222222222":{tipo:"individual",lineas:3,yo:"Alumna individual (prueba)",grupo:"Trabajo individual (demostración)",meta:5,max:5,
    companeros:["Alumna individual (prueba)"],db:{},sint:[]},
- "333333333":{yo:"Jaime González (prueba)",grupo:"Trabajo en pareja (demostración)",meta:6,max:3,
+ "333333333":{tipo:"pareja",lineas:2,yo:"Jaime González (prueba)",grupo:"Trabajo en pareja (demostración)",meta:6,max:3,
    companeros:["Jaime González (prueba)","Myriam Sandoval"],
    db:{2:{nombre:"Myriam Sandoval",elegida:3},5:{nombre:"Myriam Sandoval",elegida:2}},
-   sint:[{nombre:"Myriam Sandoval",texto:"Me llamó la atención que los publicanos compraban el derecho a cobrar impuestos y se enriquecían con su propio pueblo."}]}
+   sint:[{nombre:"Myriam Sandoval",linea:1,texto:"Me llamó la atención que los publicanos compraban el derecho a cobrar impuestos y se enriquecían con su propio pueblo."}]}
 };
 let P=null;
 function notaDe(c,m){ const p=m?c/m:0; return Math.round(p<=.4? 1+59*(p/.4) : 60+40*(p-.4)/.6); }
@@ -174,7 +169,7 @@ function demoEstado(){
       if(o.respondida){ o.elegida=f.elegida; o.correcta=f.elegida===q.c; o.buena=q.c; o.explicacion=q.e; } }
     return o; });
   const resp=preg.filter(p=>p.respondida), corr=resp.filter(p=>p.correcta).length, nota=notaDe(corr,P.meta);
-  return {ok:true,sintesis:P.sint.map(x=>({nombre:x.nombre,texto:x.texto,mia:x.nombre===P.yo})),sintMax:220,sintMinPalabras:8,nombre:P.yo,grupo:P.grupo,lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:P.meta,max:P.max,
+  return {ok:true,sintesis:P.sint.map(x=>({nombre:x.nombre,texto:x.texto,linea:x.linea,mia:x.nombre===P.yo})),lineas:P.lineas,tipo:P.tipo,sintMax:220,sintMinPalabras:8,nombre:P.yo,grupo:P.grupo,lectura:"Contexto social del Nuevo Testamento (Arturo Bravo)",enlace:"#",meta:P.meta,max:P.max,
     companeros:P.companeros,preguntas:preg,
     resumen:{respondidas:resp.length,correctas:corr,meta:P.meta,nota:nota,aporte:Math.round(nota*.35*10)/10,completo:resp.length>=P.meta,cerrado:false},
     exigencia:.4,peso:.35,notaMax:100,notaAprob:60,cierreTexto:"23-12-2026 a las 23:59"};
@@ -189,7 +184,7 @@ function demoAccion(d){
   if(d.accion==="soltar"){ delete t[d.n]; return {ok:true}; }
   if(d.accion==="sintesis"){ if(d.texto.split(/\s+/).length<8) return {ok:false,mensaje:"Escriba una oración más completa (al menos 8 palabras)."};
     if(/estaba bueno|me gust|me encant|lindo|interesante/i.test(d.texto)&&d.texto.split(/\s+/).length<14) return {ok:false,mensaje:"Evite comentarios generales como «estaba bueno» o «me gustó». Describa qué le llamó la atención."};
-    const f=P.sint.find(x=>x.nombre===P.yo); if(f) f.texto=d.texto; else P.sint.push({nombre:P.yo,texto:d.texto}); return {ok:true}; }
+    const f=P.sint.find(x=>x.nombre===P.yo&&x.linea===d.linea); if(f) f.texto=d.texto; else P.sint.push({nombre:P.yo,linea:d.linea,texto:d.texto}); return {ok:true}; }
 }
 
 /* --- Servidor --- */
@@ -235,13 +230,28 @@ function pintar(){
     '<div><span>'+String(R.aporte).replace(".",",")+'</span><small>aporte al promedio ('+Math.round(e.peso*100)+' %)</small></div>'+
     (R.completo||cerrado?'':'<p class="small muted" style="flex-basis:100%;margin:0">Las preguntas que falten por responder cuentan como incorrectas. Exigencia: '+Math.round(e.exigencia*100)+' % para nota '+e.notaAprob+'.</p>');
   const puedeTomar=!cerrado && mias<e.max && tomadas<e.meta;
-  const sm=e.sintesis.find(x=>x.mia);
-  $("#sintLista").innerHTML = e.sintesis.length ? e.sintesis.map(x=>'<li><b>'+esc(x.nombre)+':</b> '+esc(x.texto)+'</li>').join("") : '<li class="muted" style="list-style:none;margin-left:-20px">Aún nadie ha escrito su síntesis.</li>';
-  $("#sintLabel").textContent = sm ? "Su síntesis (puede corregirla hasta el plazo)" : "Su síntesis";
-  const inp=$("#sintTxt"); if(document.activeElement!==inp && !inp.dataset.editado){ inp.value = sm ? sm.texto : ""; }
-  $("#sintCnt").textContent=inp.value.length+" / "+e.sintMax;
-  $("#sintOk").textContent = sm && !inp.dataset.editado ? "✓ Guardada" : (inp.dataset.editado?"Sin guardar":"");
-  $("#sintForm").classList.toggle("hidden", cerrado);
+  const T={grupo:["Síntesis del grupo","Cada integrante escribe <b>una línea</b> sobre algo concreto de la lectura que le llamó la atención, y lo describe."],
+           individual:["Su síntesis","Escriba <b>"+e.lineas+" líneas</b>, cada una sobre una idea <b>distinta</b> de la lectura que le llamó la atención, y descríbala."],
+           pareja:["Síntesis de la pareja","Cada uno escribe <b>"+e.lineas+" líneas</b>, cada una sobre una idea <b>distinta</b> de la lectura que le llamó la atención, y la describe."]}[e.tipo||"grupo"];
+  $("#sintTit").textContent=T[0]; $("#sintInstr").innerHTML=T[1];
+  const orden=[...e.sintesis].sort((a,b)=>a.nombre.localeCompare(b.nombre)||a.linea-b.linea);
+  $("#sintLista").innerHTML = orden.length ? orden.map(x=>'<li>'+(e.tipo==="individual"?'':'<b>'+esc(x.nombre)+':</b> ')+esc(x.texto)+'</li>').join("") : '<li class="muted" style="list-style:none;margin-left:-20px">Aún no hay síntesis escritas.</li>';
+  if(cerrado){ $("#sintMias").innerHTML=""; }
+  else {
+    const caja=$("#sintMias");
+    document.querySelectorAll("#sintMias input[data-l]").forEach(x=>{ if(x.dataset.editado) borradorSint[x.dataset.l]=x.value; });
+    const foco=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.l:null;
+    let h="";
+    for(let l=1;l<=e.lineas;l++){
+      const m=e.sintesis.find(x=>x.mia&&x.linea===l), ed=borradorSint[l]!==undefined, val= ed?borradorSint[l]:(m?m.texto:"");
+      h+='<label for="sint'+l+'" style="margin-top:10px">'+(e.lineas>1?"Su línea "+l:"Su síntesis")+(m?" <span class=\"muted small\">(puede corregirla hasta el plazo)</span>":"")+'</label>'+
+        '<input type="text" id="sint'+l+'" data-l="'+l+'"'+(ed?' data-editado="1"':'')+' maxlength="'+e.sintMax+'" value="'+esc(val)+'" placeholder="Escriba aquí, en una línea, qué le llamó la atención de la lectura…">'+
+        '<div class="row"><button data-sint="'+l+'">Guardar</button><span class="ok" id="sintOk'+l+'">'+(ed?"Sin guardar":(m?"✓ Guardada":""))+'</span><span class="cnt" id="sintCnt'+l+'">'+val.length+' / '+e.sintMax+'</span></div>'+
+        '<div class="err" id="sintErr'+l+'"></div>';
+    }
+    caja.innerHTML=h;
+    if(foco){ const t=$("#sint"+foco); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } }
+  }
 
   $("#lista").innerHTML=e.preguntas.map(p=>{
     let cls="libre", cuerpo="";
@@ -287,15 +297,18 @@ document.addEventListener("click", async ev=>{
     if(!r.ok) alert(r.mensaje); delete seleccion[b.dataset.soltar]; await cargar(true); }
 });
 
-$("#sintTxt").addEventListener("input",()=>{ const i=$("#sintTxt"); i.dataset.editado="1"; $("#sintCnt").textContent=i.value.length+" / "+(EST?EST.sintMax:220); $("#sintOk").textContent="Sin guardar"; $("#sintErr").textContent=""; });
-$("#sintTxt").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#btnSint").click(); });
-$("#btnSint").addEventListener("click", async ()=>{
-  const i=$("#sintTxt"), t=i.value.replace(/\s+/g," ").trim(), b=$("#btnSint");
-  if(!t){ $("#sintErr").textContent="Escriba su síntesis antes de guardar."; return; }
+let borradorSint={};
+document.addEventListener("input", ev=>{ const i=ev.target; if(!i.dataset||!i.dataset.l) return; const l=i.dataset.l;
+  i.dataset.editado="1"; borradorSint[l]=i.value; $("#sintCnt"+l).textContent=i.value.length+" / "+(EST?EST.sintMax:220); $("#sintOk"+l).textContent="Sin guardar"; $("#sintErr"+l).textContent=""; });
+document.addEventListener("keydown", ev=>{ const i=ev.target; if(i.dataset&&i.dataset.l&&ev.key==="Enter"){ const b=document.querySelector('button[data-sint="'+i.dataset.l+'"]'); if(b) b.click(); } });
+document.addEventListener("click", async ev=>{
+  const b=ev.target.closest("button[data-sint]"); if(!b) return;
+  const l=+b.dataset.sint, i=$("#sint"+l), t=i.value.replace(/\s+/g," ").trim();
+  if(!t){ $("#sintErr"+l).textContent="Escriba su síntesis antes de guardar."; return; }
   b.disabled=true; b.textContent="Guardando…";
-  const r=await enviar({accion:"sintesis", texto:t}); b.disabled=false; b.textContent="Guardar síntesis";
-  if(!r.ok){ $("#sintErr").textContent=r.mensaje; return; }
-  delete i.dataset.editado; i.blur(); await cargar(true);
+  const r=await enviar({accion:"sintesis", texto:t, linea:l}); b.disabled=false; b.textContent="Guardar";
+  if(!r.ok){ $("#sintErr"+l).textContent=r.mensaje; return; }
+  delete borradorSint[l]; delete i.dataset.editado; i.blur(); await cargar(true);
 });
 $("#rut").addEventListener("blur",()=>{ if(rutValido($("#rut").value)) $("#rut").value=formatoRut($("#rut").value); });
 $("#rut").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#btnEntrar").click(); });
