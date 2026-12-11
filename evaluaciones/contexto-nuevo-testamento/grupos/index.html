@@ -273,7 +273,10 @@ function pintar(){
       cls="otro";
       cuerpo='<div class="quien">'+esc(p.nombre)+' la tomó · aún sin responder</div>';
     } else {
-      cuerpo='<div class="quien" style="color:var(--acctext)">Libre</div>'+(puedeTomar?'<button data-tomar="'+p.n+'">Tomar esta pregunta</button>':'');
+      const completas = tomadas>=e.meta;
+      cuerpo= completas
+        ? '<div class="quien" style="color:var(--muted)">No es necesario responderla: '+(e.companeros.length>1?'su grupo ya tomó':'ya tomó')+' las '+e.meta+' preguntas que corresponden.</div>'
+        : '<div class="quien" style="color:var(--acctext)">Libre</div>'+(puedeTomar?'<button data-tomar="'+p.n+'">Tomar esta pregunta</button>':(mias>=e.max?'<div class="small muted">Usted ya tomó sus '+e.max+' preguntas; esta queda para '+(e.companeros.length>1?'sus compañeros':'otro')+'.</div>':''));
     }
     return '<div class="card q '+cls+'"'+(p.respondida?' style="border-left-color:'+(p.correcta?"var(--ok)":"var(--bad)")+'"':'')+'><div class="num">Pregunta '+p.n+'</div><div class="stem">'+esc(p.texto)+'</div>'+cuerpo+'</div>';
   }).join("");
