@@ -883,7 +883,8 @@ let alumnoActual = null;
 /* Ignora espacios, puntos y guión: acepta 18.131.401-K, 18131401-K y 18131401K. */
 function normRut(r) { return r.replace(/[\s.\-]/g, '').toUpperCase(); }
 function initials(n) { return n.split(/[\s,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase(); }
-function fmtNota(v) { return (v === null || v === undefined) ? '<span class="pendiente">Pendiente</span>' : v; }
+function esCuestionario(nombre) { return /^cuestionario/i.test(String(nombre || '').trim()); }
+function fmtNota(v, nombre) { return (v === null || v === undefined) ? '<span class="pendiente">' + (esCuestionario(nombre) ? 'Pendiente nota' : 'Pendiente') + '</span>' : v; }
 
 /* Formatea el RUT mientras el alumno escribe: 12.345.678-9 */
 function formatRut(valor) {
@@ -1910,7 +1911,7 @@ function htmlNotasCurso(matriculados, finalizado, curso) {
       ? '<span class="tag gris">' + (finalizado ? 'Sin nota final' : 'En curso') + '</span>'
       : (nf >= 60 ? '<span class="tag ok">Aprobado</span>' : '<span class="tag mal">Reprobado</span>');
     html += '<tr><td>' + escHtml(a.nombre) + (a.bloqueado ? ' <span class="tag mal">Bloqueado</span>' : '') + '<div class="rut">' + escHtml(a.rut) + '</div></td>' +
-      campos.map(c => '<td class="num">' + fmt(n[c]) + '</td>').join('') +
+      campos.map(c => '<td class="num">' + ((n[c] === null || n[c] === undefined) && esCuestionario(nombres[c]) ? '<span class="rut">Pendiente nota</span>' : fmt(n[c])) + '</td>').join('') +
       (asistenciaEnNotas(curso) ? '<td class="num">' + (function (p) { return p === null ? fmt(null) : p + '%'; })(pctAsistencia((asistencia[a.rut] || {})[curso])) + '</td>' : '') +
       '<td class="num"><strong>' + fmt(nf) + '</strong></td>' + (conLugar ? '<td class="num">' + fmt(lugar(nf)) + '</td>' : '') + '<td>' + estado + '</td></tr>';
   }
