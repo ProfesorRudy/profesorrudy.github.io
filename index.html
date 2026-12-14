@@ -1075,17 +1075,15 @@ const SIN_CURSOS_ACTIVOS = '<p class="sin-avisos">No tienes materias activas en 
 function cursosActivos() { return Object.keys(alumnoActual.cursos).filter(c => !CURSOS_SOLO_CALIFICACIONES.includes(c)); }
 
 /* Ordena los materiales de un curso en secciones, deduciéndolas del título y la descripción:
-   Plan de curso y texto guía → Lecturas complementarias → Cuestionarios → Clase 1, Clase 2…
+   Plan de curso y texto guía → Lecturas complementarias → Cuestionarios → Clases (en orden)
    → Otros materiales. Si un curso no tiene clases, se muestra igual que antes. */
 const ROMANOS = { i:1, ii:2, iii:3, iv:4, v:5, vi:6, vii:7, viii:8, ix:9, x:10, xi:11, xii:12 };
 function seccionMaterial(m) {
   const t = String(m.titulo || '').toLowerCase(), d = String(m.desc || '').toLowerCase();
-  if (/cuestionario/.test(t)) return { clave: 'cuest', nombre: 'Cuestionarios', orden: 6 };
-  const mc = t.match(/clase\s+(\d+|[ivx]+)\b/);
-  if (mc) {
-    const n = /^\d+$/.test(mc[1]) ? parseInt(mc[1], 10) : ROMANOS[mc[1]];
-    if (n) return { clave: 'c' + n, nombre: 'Clase ' + n, orden: 10 + n };
-  }
+  const mc = t.match(/clases?\s+(\d+|[ivx]+)\b/);
+  const n = mc ? (/^\d+$/.test(mc[1]) ? parseInt(mc[1], 10) : ROMANOS[mc[1]]) : 0;
+  if (/cuestionario/.test(t)) return { clave: 'cuest', nombre: 'Cuestionarios', orden: 6, num: n };
+  if (n) return { clave: 'clases', nombre: 'Clases', orden: 10, num: n };
   if (/plan de curso|programa del curso/.test(t)) return { clave: 'plan', nombre: 'Plan de curso y texto guía', orden: 0 };
   if (/texto gu[ií]a/.test(t + ' ' + d)) return { clave: 'plan', nombre: 'Plan de curso y texto guía', orden: 0 };
   if (/lectura|complement/.test(t + ' ' + d)) return { clave: 'lect', nombre: 'Lecturas complementarias', orden: 5 };
@@ -1098,8 +1096,8 @@ function agruparMateriales(items) {
     (grupos[sec.clave] = grupos[sec.clave] || { ...sec, items: [] }).items.push({ m, i });
   });
   const lista = Object.values(grupos).sort((a, b) => a.orden - b.orden);
-  // Dentro de cada clase: primero diapositivas y documentos, después el cuestionario.
-  lista.forEach(g => g.items.sort((a, b) => (/cuestionario/i.test(a.m.titulo) - /cuestionario/i.test(b.m.titulo)) || a.i - b.i));
+  // Dentro de cada sección: por número de clase (Clase I, II, III… o 1, 2, 3…) y luego en el orden de la planilla.
+  lista.forEach(g => g.items.sort((a, b) => ((seccionMaterial(a.m).num || 0) - (seccionMaterial(b.m).num || 0)) || a.i - b.i));
   return lista;
 }
 function htmlMaterial(curso, m) {
@@ -1135,16 +1133,14 @@ function renderMateriales() {
       html += '<p class="sin-materiales">Aún no hay materiales publicados para este curso.</p>';
     } else {
       const grupos = agruparMateriales(items);
-      const hayClases = grupos.some(g => /^c\d+$/.test(g.clave));
+      const hayClases = grupos.some(g => g.clave === 'clases');
       if (!hayClases || grupos.length < 2) {
         for (const m of items) html += htmlMaterial(curso, m);
       } else {
-        // La clase más reciente queda abierta; las anteriores, plegadas (se abren con un clic).
-        const ultimaClase = grupos.filter(g => /^c\d+$/.test(g.clave)).pop();
+        // Todas las secciones abiertas (se pueden plegar con un clic en el título).
         for (const g of grupos) {
-          const abierta = !/^c\d+$/.test(g.clave) || g === ultimaClase;
           const hayNuevo = g.items.some(x => pillNuevo(kMat(curso, x.m)));
-          html += '<details class="mat-seccion"' + (abierta || hayNuevo ? ' open' : '') + '><summary>' + g.nombre +
+          html += '<details class="mat-seccion" open><summary>' + g.nombre +
             ' <span class="mat-cuenta">(' + g.items.length + ')</span>' + (hayNuevo ? '<span class="pill-nuevo">Nuevo</span>' : '') + '</summary>';
           for (const x of g.items) html += htmlMaterial(curso, x.m);
           html += '</details>';
