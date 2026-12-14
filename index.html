@@ -2099,7 +2099,10 @@ function renderPanelProfesor() {
     if (materiales === null) {
       html += '<p class="sin-materiales">Actualiza el script de Google (Nueva versión) para ver aquí los materiales de la planilla.</p>';
     } else {
-      const grupos = [['Materias y Materiales', (materiales || {})[curso] || []], ['Trabajo en grupo', trabajoGrupo[curso] || []], ['Tareas a realizar', tareas[curso] || []]];
+      // Los materiales se muestran en las mismas secciones que ve el alumno (plan, lecturas, cuestionarios, clases…).
+      const mats = (materiales || {})[curso] || [];
+      const secMats = mats.length ? agruparMateriales(mats).map(g => [g.nombre, g.items.map(x => x.m)]) : [];
+      const grupos = secMats.concat([['Trabajo en grupo', trabajoGrupo[curso] || []], ['Tareas a realizar', tareas[curso] || []]]);
       let total = 0;
       for (const [nombre, items] of grupos) {
         if (!items.length) continue;
