@@ -474,6 +474,21 @@ a.btn-descargar:hover { background: linear-gradient(180deg, var(--blue-500), var
   .material-item > a.btn-descargar { margin-left: 49px; }
   .curso-card { padding-left: 14px; padding-right: 14px; }
 }
+/* Materiales agrupados por sección (Plan, Clase 1, Clase 2, Lecturas...) */
+.mat-seccion { margin: 0 0 10px; }
+.mat-seccion > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  font-size: 0.8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue-700);
+  padding: 7px 4px 7px 2px; border-bottom: 1px solid var(--border); margin-bottom: 9px; user-select: none;
+}
+.mat-seccion > summary::-webkit-details-marker { display: none; }
+.mat-seccion > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s var(--ease); margin-right: 2px; flex-shrink: 0;
+}
+.mat-seccion[open] > summary::before { transform: rotate(45deg); }
+.mat-seccion > summary .mat-cuenta { font-weight: 600; color: var(--ink-400); text-transform: none; letter-spacing: 0; font-size: 0.76rem; }
+.mat-seccion > summary .pill-nuevo { text-transform: none; letter-spacing: 0; }
 .sin-materiales { font-size: 0.84rem; color: var(--ink-400); text-align: center; padding: 14px; }
 
 /* Notas */
@@ -1059,6 +1074,53 @@ let CURSOS_SOLO_CALIFICACIONES = [];
 const SIN_CURSOS_ACTIVOS = '<p class="sin-avisos">No tienes materias activas en este momento.<br>Revisa "Mis Calificaciones" para ver tus cursos finalizados.</p>';
 function cursosActivos() { return Object.keys(alumnoActual.cursos).filter(c => !CURSOS_SOLO_CALIFICACIONES.includes(c)); }
 
+/* Ordena los materiales de un curso en secciones, deduciéndolas del título y la descripción:
+   Plan de curso y texto guía → Lecturas complementarias → Clase 1, Clase 2… (diapositivas y
+   luego su cuestionario) → Otros materiales. Si un curso no tiene clases, se muestra igual que antes. */
+const ROMANOS = { i:1, ii:2, iii:3, iv:4, v:5, vi:6, vii:7, viii:8, ix:9, x:10, xi:11, xii:12 };
+function seccionMaterial(m) {
+  const t = String(m.titulo || '').toLowerCase(), d = String(m.desc || '').toLowerCase();
+  const mc = t.match(/clase\s+(\d+|[ivx]+)\b/);
+  if (mc) {
+    const n = /^\d+$/.test(mc[1]) ? parseInt(mc[1], 10) : ROMANOS[mc[1]];
+    if (n) return { clave: 'c' + n, nombre: 'Clase ' + n, orden: 10 + n };
+  }
+  if (/plan de curso|programa del curso/.test(t)) return { clave: 'plan', nombre: 'Plan de curso y texto guía', orden: 0 };
+  if (/texto gu[ií]a/.test(t + ' ' + d)) return { clave: 'plan', nombre: 'Plan de curso y texto guía', orden: 0 };
+  if (/lectura|complement/.test(t + ' ' + d)) return { clave: 'lect', nombre: 'Lecturas complementarias', orden: 5 };
+  return { clave: 'otros', nombre: 'Otros materiales', orden: 999 };
+}
+function agruparMateriales(items) {
+  const grupos = {};
+  items.forEach((m, i) => {
+    const sec = seccionMaterial(m);
+    (grupos[sec.clave] = grupos[sec.clave] || { ...sec, items: [] }).items.push({ m, i });
+  });
+  const lista = Object.values(grupos).sort((a, b) => a.orden - b.orden);
+  // Dentro de cada clase: primero diapositivas y documentos, después el cuestionario.
+  lista.forEach(g => g.items.sort((a, b) => (/cuestionario/i.test(a.m.titulo) - /cuestionario/i.test(b.m.titulo)) || a.i - b.i));
+  return lista;
+}
+function htmlMaterial(curso, m) {
+  if (m.tipo === 'audio') {
+    return '<div class="material-item material-audio">' +
+      '<div class="material-icon">' + (iconos[m.tipo] || ICONS.audio) + '</div>' +
+      '<div class="material-info"><div class="material-nombre">' + m.titulo + pillNuevo(kMat(curso, m)) + '</div>' +
+      '<div class="material-desc">' + (m.desc || '') + '</div>' +
+      '<audio controls src="' + m.url + '"></audio>' +
+      '</div></div>';
+  }
+  const esLink = m.tipo === 'link';
+  const attrDescarga = esLink ? '' : ' download';
+  const textoBoton = esLink ? (ICONS.external + '<span>Abrir</span>') : (ICONS.download + '<span>Descargar</span>');
+  return '<div class="material-item">' +
+    '<div class="material-icon">' + (iconos[m.tipo] || ICONS.filePdf) + '</div>' +
+    '<div class="material-info"><div class="material-nombre">' + m.titulo + pillNuevo(kMat(curso, m)) + '</div>' +
+    '<div class="material-desc">' + (m.desc || '') + '</div></div>' +
+    '<a class="btn-descargar" href="' + m.url + '" target="_blank" rel="noopener"' + attrDescarga + '>' + textoBoton + '</a>' +
+    '</div>';
+}
+
 function renderMateriales() {
   const cont = document.getElementById('seccion-materiales');
   if (sinCursos()) { cont.innerHTML = SIN_CURSOS; return; }
@@ -1071,25 +1133,21 @@ function renderMateriales() {
     if (items.length === 0) {
       html += '<p class="sin-materiales">Aún no hay materiales publicados para este curso.</p>';
     } else {
-      for (const m of items) {
-        if (m.tipo === 'audio') {
-          html += '<div class="material-item material-audio">' +
-            '<div class="material-icon">' + (iconos[m.tipo] || ICONS.audio) + '</div>' +
-            '<div class="material-info"><div class="material-nombre">' + m.titulo + pillNuevo(kMat(curso, m)) + '</div>' +
-            '<div class="material-desc">' + (m.desc || '') + '</div>' +
-            '<audio controls src="' + m.url + '"></audio>' +
-            '</div></div>';
-          continue;
+      const grupos = agruparMateriales(items);
+      const hayClases = grupos.some(g => /^c\d+$/.test(g.clave));
+      if (!hayClases || grupos.length < 2) {
+        for (const m of items) html += htmlMaterial(curso, m);
+      } else {
+        // La clase más reciente queda abierta; las anteriores, plegadas (se abren con un clic).
+        const ultimaClase = grupos.filter(g => /^c\d+$/.test(g.clave)).pop();
+        for (const g of grupos) {
+          const abierta = !/^c\d+$/.test(g.clave) || g === ultimaClase;
+          const hayNuevo = g.items.some(x => pillNuevo(kMat(curso, x.m)));
+          html += '<details class="mat-seccion"' + (abierta || hayNuevo ? ' open' : '') + '><summary>' + g.nombre +
+            ' <span class="mat-cuenta">(' + g.items.length + ')</span>' + (hayNuevo ? '<span class="pill-nuevo">Nuevo</span>' : '') + '</summary>';
+          for (const x of g.items) html += htmlMaterial(curso, x.m);
+          html += '</details>';
         }
-        const esLink = m.tipo === 'link';
-        const attrDescarga = esLink ? '' : ' download';
-        const textoBoton = esLink ? (ICONS.external + '<span>Abrir</span>') : (ICONS.download + '<span>Descargar</span>');
-        html += '<div class="material-item">' +
-          '<div class="material-icon">' + (iconos[m.tipo] || ICONS.filePdf) + '</div>' +
-          '<div class="material-info"><div class="material-nombre">' + m.titulo + pillNuevo(kMat(curso, m)) + '</div>' +
-          '<div class="material-desc">' + (m.desc || '') + '</div></div>' +
-          '<a class="btn-descargar" href="' + m.url + '" target="_blank" rel="noopener"' + attrDescarga + '>' + textoBoton + '</a>' +
-          '</div>';
       }
     }
     html += '</div>';
