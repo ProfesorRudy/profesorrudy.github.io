@@ -1478,14 +1478,34 @@ function recolectarClaves() {
   return out;
 }
 
+/* Materiales que deben verse como "Nuevo" aunque el alumno entre por primera vez en ese dispositivo.
+   Se indica el curso, el título exacto (como en la planilla) y hasta qué día se destacan. */
+const DESTACAR_NUEVOS = [
+  { curso: 'Contexto del Nuevo Testamento', titulo: 'Clase IV', hasta: '2026-12-21' },
+  { curso: 'Contexto del Nuevo Testamento', titulo: 'Cuestionario Clase 4', hasta: '2026-12-21' }
+];
+function clavesDestacadas() {
+  const hoy = new Date().toISOString().slice(0, 10), out = new Set();
+  for (const d of DESTACAR_NUEVOS) {
+    if (d.hasta && hoy > d.hasta) continue;
+    for (const m of ((materiales || {})[d.curso] || [])) {
+      if (String(m.titulo || '').trim().toLowerCase() === d.titulo.trim().toLowerCase()) out.add(kMat(d.curso, m));
+    }
+  }
+  return out;
+}
+
 function prepararNovedades() {
   nuevosSesion = new Set();
   vistosAlumno = null;
   clavesActuales = recolectarClaves();
+  const destacadas = clavesDestacadas();
   let guardado = null;
   try { guardado = JSON.parse(localStorage.getItem('vistos-' + alumnoActual.rut) || 'null'); } catch (e) { return; }
   if (!Array.isArray(guardado)) {
-    vistosAlumno = new Set(clavesActuales); // primera vez en este dispositivo: nada se marca como nuevo
+    // Primera vez en este dispositivo: solo se marca como nuevo lo destacado en DESTACAR_NUEVOS.
+    vistosAlumno = new Set(clavesActuales.filter(k => !destacadas.has(k)));
+    for (const k of clavesActuales) if (destacadas.has(k)) nuevosSesion.add(k);
     guardarVistos();
     return;
   }
