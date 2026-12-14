@@ -1075,11 +1075,12 @@ const SIN_CURSOS_ACTIVOS = '<p class="sin-avisos">No tienes materias activas en 
 function cursosActivos() { return Object.keys(alumnoActual.cursos).filter(c => !CURSOS_SOLO_CALIFICACIONES.includes(c)); }
 
 /* Ordena los materiales de un curso en secciones, deduciéndolas del título y la descripción:
-   Plan de curso y texto guía → Lecturas complementarias → Clase 1, Clase 2… (diapositivas y
-   luego su cuestionario) → Otros materiales. Si un curso no tiene clases, se muestra igual que antes. */
+   Plan de curso y texto guía → Lecturas complementarias → Cuestionarios → Clase 1, Clase 2…
+   → Otros materiales. Si un curso no tiene clases, se muestra igual que antes. */
 const ROMANOS = { i:1, ii:2, iii:3, iv:4, v:5, vi:6, vii:7, viii:8, ix:9, x:10, xi:11, xii:12 };
 function seccionMaterial(m) {
   const t = String(m.titulo || '').toLowerCase(), d = String(m.desc || '').toLowerCase();
+  if (/cuestionario/.test(t)) return { clave: 'cuest', nombre: 'Cuestionarios', orden: 6 };
   const mc = t.match(/clase\s+(\d+|[ivx]+)\b/);
   if (mc) {
     const n = /^\d+$/.test(mc[1]) ? parseInt(mc[1], 10) : ROMANOS[mc[1]];
