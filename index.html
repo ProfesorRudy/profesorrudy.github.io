@@ -595,6 +595,10 @@ a.contacto-item { text-decoration: none; color: inherit; }
 .mensaje-botones button.btn-wsp:hover { background: linear-gradient(180deg, #1f9f58, #167a41); }
 .mensaje-nota { font-size: 0.76rem; color: var(--ink-400); margin-top: 10px; line-height: 1.45; }
 .mensaje-error { font-size: 0.8rem; color: #b42318; margin: -4px 0 10px; display: none; }
+.msg-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--blue-600); flex-shrink: 0; align-self: center; }
+.msg-leido { opacity: 0.62; }
+.msg-btn-leido { margin-left: auto; font-size: 0.74rem; padding: 3px 10px; background: var(--surface); color: var(--blue-700); border: 1px solid var(--blue-100); box-shadow: none; }
+.msg-btn-leido:hover { background: var(--blue-50); transform: none; box-shadow: none; }
 
 @media (max-width: 420px) {
   .notas-grid { grid-template-columns: 1fr 1fr; }
@@ -2244,13 +2248,22 @@ function renderPanelProfesor() {
     sec.mensajes = '<div class="curso-card"><div class="curso-titulo">' + ICONS.send + ' Mensajes de alumnos</div><p class="sin-materiales">Actualiza el script de Google (Nueva versión) para recibir mensajes de los alumnos en el panel.</p></div>';
   } else {
     const msgs = profeDatos.mensajes.filter(m => m.curso === curso || !m.curso).sort((a, b) => b.fecha.localeCompare(a.fecha));
-    nMensajes = msgs.length;
+    const leidos = mensajesLeidos();
+    const noLeidos = msgs.filter(m => !leidos.has(claveMensaje(m)));
+    nMensajes = noLeidos.length;
+    const lineaMsg = m => {
+      const clave = claveMensaje(m), leido = leidos.has(clave);
+      return '<div class="entrega-linea msg-profe' + (leido ? ' msg-leido' : '') + '" style="display:block;"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;">' +
+        (leido ? '' : '<span class="msg-punto" title="No leído"></span>') + '<strong>' + escHtml(m.alumno) + '</strong>' +
+        '<span class="tag ' + (m.curso ? 'gris' : 'medio') + '">' + escHtml(m.curso || 'Consulta general') + '</span><span class="cuando">' + fechaCorta(m.fecha) + '</span>' +
+        '<button type="button" class="msg-btn-leido" onclick="marcarMensaje(\'' + clave + '\',' + !leido + ')">' + (leido ? 'Marcar como no leído' : '✓ Marcar como leído') + '</button></div>' +
+        '<div style="margin-top:3px;white-space:pre-wrap;">' + escHtml(m.texto) + '</div></div>';
+    };
     sec.mensajes = '<div class="curso-card"><div class="curso-titulo">' + ICONS.send + ' Mensajes de alumnos</div>' +
-      (msgs.length ? msgs.map(m => '<div class="entrega-linea" style="display:block;"><div style="display:flex;gap:8px;align-items:baseline;"><strong>' + escHtml(m.alumno) + '</strong>' +
-        '<span class="tag ' + (m.curso ? 'gris' : 'medio') + '">' + escHtml(m.curso || 'Consulta general') + '</span><span class="cuando">' + fechaCorta(m.fecha) + '</span></div>' +
-        '<div style="margin-top:3px;white-space:pre-wrap;">' + escHtml(m.texto) + '</div></div>').join('')
+      (noLeidos.length > 1 ? '<div style="margin:0 0 8px;"><button type="button" class="msg-btn-leido" onclick="marcarTodosLeidos([' + noLeidos.map(m => '\'' + claveMensaje(m) + '\'').join(',') + '])">✓ Marcar todos como leídos (' + noLeidos.length + ')</button></div>' : '') +
+      (msgs.length ? noLeidos.concat(msgs.filter(m => leidos.has(claveMensaje(m)))).map(lineaMsg).join('')
         : '<p class="sin-materiales">Aún no hay mensajes de alumnos de este curso.</p>') +
-      '<p class="profe-nota">Se muestran los mensajes de este curso y las consultas generales. Todos quedan guardados en la hoja "Mensajes" del Registro de entregas. Para responder, usa WhatsApp o correo.</p></div>';
+      '<p class="profe-nota">Se muestran los mensajes de este curso y las consultas generales; los no leídos van primero. Lo que marcas como leído se recuerda en este equipo. Todos quedan guardados en la hoja "Mensajes" del Registro de entregas. Para responder, usa WhatsApp, correo o una fila en "Obs. por alumno".</p></div>';
   }
 
   const pestanas = (finalizado
@@ -2270,6 +2283,13 @@ function renderPanelProfesor() {
 
 /* Pestañas del panel: se recuerda la elegida al cambiar de curso o actualizar. */
 let profeTab = 'entregas';
+/* Mensajes de alumnos: marcar como leídos (se guarda en este equipo) */
+function claveMensaje(m) { return huella([m.rut || m.alumno, m.fecha, (m.texto || '').slice(0, 80)].join('|')); }
+function mensajesLeidos() { try { return new Set(JSON.parse(localStorage.getItem('profe-msg-leidos') || '[]')); } catch (e) { return new Set(); } }
+function guardarLeidos(set) { try { localStorage.setItem('profe-msg-leidos', JSON.stringify([...set])); } catch (e) { /* sin almacenamiento */ } }
+function marcarMensaje(clave, leido) { const s = mensajesLeidos(); if (leido) s.add(clave); else s.delete(clave); guardarLeidos(s); renderPanelProfesor(); }
+function marcarTodosLeidos(claves) { const s = mensajesLeidos(); for (const c of claves) s.add(c); guardarLeidos(s); renderPanelProfesor(); }
+
 function cambiarTabProfe(k) {
   profeTab = k;
   for (const b of document.querySelectorAll('#profe-contenido .profe-tab')) {
