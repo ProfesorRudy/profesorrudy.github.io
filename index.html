@@ -220,6 +220,9 @@ button.profe-tab.active { background: var(--blue-100); color: var(--blue-700); b
 .kpi-sub { font-size: 0.74rem; color: var(--ink-400); margin-top: 1px; }
 .tabla-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 table.profe-tabla { width: 100%; min-width: 540px; border-collapse: collapse; font-size: 0.83rem; }
+table.tabla-notas th, table.tabla-notas td { padding: 9px 8px; }
+table.tabla-notas td:first-child { min-width: 170px; }
+@media (max-width: 960px) { table.tabla-notas th, table.tabla-notas td { padding: 8px 6px; } table.tabla-notas td:first-child { min-width: 130px; } table.tabla-notas { font-size: 0.8rem; } }
 .profe-tabla td:first-child { min-width: 190px; }
 .profe-tabla th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-500); background: var(--surface-soft); padding: 9px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .profe-tabla td { padding: 9px 11px; border-bottom: 1px solid var(--border); color: var(--ink-800); vertical-align: top; }
@@ -1972,6 +1975,12 @@ function htmlObservacionesCurso(curso, matriculados) {
   return html + '<p class="profe-nota">Se editan en las pestañas "Obs. por curso", "Obs. por alumno" y "Avisos" de la planilla de datos.</p></div>';
 }
 
+/* Encabezados cortos para que la tabla de notas quepa sin barra horizontal
+   ("Cuestionario 1" → "Cuest. 1", "Trabajo en grupo" → "Trabajo"). El nombre
+   completo queda como texto al pasar el mouse. */
+function encabezadoCorto(t) {
+  return String(t).replace(/^Cuestionario\s*/i, 'Cuest. ').replace(/^Trabajo en grupo$/i, 'Trabajo').replace(/^Examen final$/i, 'Examen');
+}
 /* Tabla de notas del curso para el panel (cursos en curso y finalizados). */
 function htmlNotasCurso(matriculados, finalizado, curso) {
   const fmt = v => (v === null || v === undefined) ? '<span class="rut">—</span>' : v;
@@ -1980,8 +1989,8 @@ function htmlNotasCurso(matriculados, finalizado, curso) {
   const conLugar = CURSOS_CON_RANKING.some(c => claveTexto(c) === claveTexto(curso));
   const finales = matriculados.map(a => (a.notas || {}).notaFinal).filter(v => v !== null && v !== undefined);
   const lugar = nf => (nf === null || nf === undefined) ? null : (1 + finales.filter(v => v > nf).length) + '.º de ' + finales.length;
-  let html = '<div class="curso-card"><div class="curso-titulo">' + ICONS.chart + (finalizado ? ' Notas finales' : ' Notas del curso') + '</div><div class="tabla-wrap"><table class="profe-tabla"><thead><tr>' +
-    '<th>Alumno</th>' + campos.map(c => '<th class="num">' + escHtml(nombres[c]) + '</th>').join('') + (asistenciaEnNotas(curso) ? '<th class="num">Asistencia</th>' : '') + '<th class="num">Nota final</th>' + (conLugar ? '<th class="num">Lugar</th>' : '') + '<th>Estado</th></tr></thead><tbody>';
+  let html = '<div class="curso-card"><div class="curso-titulo">' + ICONS.chart + (finalizado ? ' Notas finales' : ' Notas del curso') + '</div><div class="tabla-wrap"><table class="profe-tabla tabla-notas"><thead><tr>' +
+    '<th>Alumno</th>' + campos.map(c => '<th class="num" title="' + escHtml(nombres[c]) + '">' + escHtml(encabezadoCorto(nombres[c])) + '</th>').join('') + (asistenciaEnNotas(curso) ? '<th class="num" title="Asistencia">Asist.</th>' : '') + '<th class="num">Nota final</th>' + (conLugar ? '<th class="num">Lugar</th>' : '') + '<th>Estado</th></tr></thead><tbody>';
   for (const a of matriculados) {
     const n = a.notas || {};
     const nf = n.notaFinal;
