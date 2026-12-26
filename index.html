@@ -52,9 +52,9 @@
 }
 
 /* ===== TEMA NAVIDEÑO (temporal) =====
-   Para volver a los colores azules de siempre, borre este bloque y también
-   el bloque "TEMA NAVIDEÑO (continuación)" que está al final de los estilos. */
-:root {
+   Se activa solo hasta el 31-12-2026 a las 23:59 (clase "navidad" en <html>,
+   ver FECHAS_TEMPORADA más abajo). Desde el 1-01-2027 vuelven los azules. */
+html.navidad {
   --blue-50:  #fbefef;
   --blue-100: #f5d9da;
   --blue-400: #b8323c;
@@ -624,15 +624,43 @@ a.contacto-item { text-decoration: none; color: inherit; }
 @media (max-width: 420px) {
   .notas-grid { grid-template-columns: 1fr 1fr; }
 }
-/* ===== TEMA NAVIDEÑO (continuación): borrar también esto ===== */
-.nav-item.active, .nav-item[aria-current] { box-shadow: inset 3px 0 0 var(--sidebar-accent), 0 4px 14px -6px rgba(230,185,79,.45); }
-body { background: radial-gradient(1100px 600px at 50% -10%, #fdf8f3 0%, #f4efe8 55%, #efe8df 100%); }
-input[type=text]:focus, input[type=password]:focus,
-.entrega-form select:focus, .entrega-form textarea:focus,
-.mensaje-form select:focus, .mensaje-form textarea:focus { box-shadow: 0 0 0 4px rgba(184,50,60,.16); }
-.avatar { background: linear-gradient(160deg, var(--blue-100), #ecc3c6); }
+/* ===== TEMA NAVIDEÑO (continuación) ===== */
+html.navidad .nav-item.active { box-shadow: inset 3px 0 0 var(--sidebar-accent), 0 4px 14px -6px rgba(230,185,79,.45); }
+html.navidad body { background: radial-gradient(1100px 600px at 50% -10%, #fdf8f3 0%, #f4efe8 55%, #efe8df 100%); }
+html.navidad input[type=text]:focus, html.navidad input[type=password]:focus,
+html.navidad .entrega-form select:focus, html.navidad .entrega-form textarea:focus,
+html.navidad .mensaje-form select:focus, html.navidad .mensaje-form textarea:focus { box-shadow: 0 0 0 4px rgba(184,50,60,.16); }
+html.navidad .avatar { background: linear-gradient(160deg, var(--blue-100), #ecc3c6); }
 /* ===== FIN TEMA NAVIDEÑO ===== */
+
+/* ===== SALUDO DE AÑO NUEVO (solo en la pantalla de ingreso) ===== */
+.saludo-anio { display: none; text-align: center; margin: 0 auto 18px; padding: 20px 22px 18px;
+  background: linear-gradient(160deg, #ffffff 0%, #f4f8fe 100%); border: 1px solid var(--blue-100);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+html.anio-nuevo .saludo-anio { display: block; }
+html.anio-nuevo body.logged-in .saludo-anio { display: none; }
+.saludo-anio .saludo-titulo { font-size: 1.6rem; font-weight: 800; color: var(--blue-600); letter-spacing: -0.02em; line-height: 1.2; }
+.saludo-anio .saludo-texto { margin-top: 6px; font-size: 1rem; color: var(--ink-700); font-weight: 500; }
+.saludo-anio .saludo-adorno { font-size: 1.6rem; line-height: 1; margin-bottom: 6px; }
 </style>
+<script>
+/* Temporadas del portal (hora del dispositivo del alumno):
+   - Tema navideño: hasta el 31-12-2026 a las 23:59.
+   - Saludo de Año Nuevo en la entrada: desde el 1-01-2027 a las 00:00 hasta el 15-01-2027 a las 23:59.
+   Para cambiar las fechas, edite FECHAS_TEMPORADA. */
+const FECHAS_TEMPORADA = {
+  finNavidad:   new Date(2027, 0, 1, 0, 0, 0),
+  inicioSaludo: new Date(2027, 0, 1, 0, 0, 0),
+  finSaludo:    new Date(2027, 0, 16, 0, 0, 0)
+};
+function aplicarTemporada() {
+  const ahora = new Date(), h = document.documentElement.classList;
+  h.toggle('navidad', ahora < FECHAS_TEMPORADA.finNavidad);
+  h.toggle('anio-nuevo', ahora >= FECHAS_TEMPORADA.inicioSaludo && ahora < FECHAS_TEMPORADA.finSaludo);
+}
+aplicarTemporada();
+setInterval(aplicarTemporada, 30000); /* cambia sola a medianoche aunque la página esté abierta */
+</script>
 </head>
 <body>
 <div class="container">
@@ -646,6 +674,11 @@ input[type=text]:focus, input[type=password]:focus,
   </div>
 
   <!-- ============ VISTA: INGRESO ============ -->
+  <div class="saludo-anio" id="saludo-anio" role="note">
+    <div class="saludo-adorno">🎉</div>
+    <div class="saludo-titulo">¡Feliz Año 2027!</div>
+    <div class="saludo-texto">Bendiciones en Cristo.</div>
+  </div>
   <div class="card" id="vista-login">
     <div class="login-eyebrow">Acceso alumnos</div>
     <label for="rut-input">Ingresa con tu RUT</label>
