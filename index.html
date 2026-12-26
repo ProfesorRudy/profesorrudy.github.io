@@ -51,6 +51,24 @@
   --ease: cubic-bezier(.4,0,.2,1);
 }
 
+/* ===== TEMA NAVIDEÑO (temporal) =====
+   Para volver a los colores azules de siempre, borre este bloque y también
+   el bloque "TEMA NAVIDEÑO (continuación)" que está al final de los estilos. */
+:root {
+  --blue-50:  #fbefef;
+  --blue-100: #f5d9da;
+  --blue-400: #b8323c;
+  --blue-500: #9a1f2a;
+  --blue-600: #7d1620;
+  --blue-700: #5e0f17;
+  --sidebar-bg: linear-gradient(165deg, #0b2a1c 0%, #124230 55%, #17573d 100%);
+  --sidebar-accent: #e6b94f;
+  --sidebar-accent-strong: #f3d283;
+  --sidebar-active-bg: linear-gradient(90deg, rgba(230,185,79,.26), rgba(230,185,79,.09));
+  --sidebar-hover-bg: rgba(230,185,79,.13);
+}
+/* (sigue al final de los estilos) */
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -606,6 +624,14 @@ a.contacto-item { text-decoration: none; color: inherit; }
 @media (max-width: 420px) {
   .notas-grid { grid-template-columns: 1fr 1fr; }
 }
+/* ===== TEMA NAVIDEÑO (continuación): borrar también esto ===== */
+.nav-item.active, .nav-item[aria-current] { box-shadow: inset 3px 0 0 var(--sidebar-accent), 0 4px 14px -6px rgba(230,185,79,.45); }
+body { background: radial-gradient(1100px 600px at 50% -10%, #fdf8f3 0%, #f4efe8 55%, #efe8df 100%); }
+input[type=text]:focus, input[type=password]:focus,
+.entrega-form select:focus, .entrega-form textarea:focus,
+.mensaje-form select:focus, .mensaje-form textarea:focus { box-shadow: 0 0 0 4px rgba(184,50,60,.16); }
+.avatar { background: linear-gradient(160deg, var(--blue-100), #ecc3c6); }
+/* ===== FIN TEMA NAVIDEÑO ===== */
 </style>
 </head>
 <body>
@@ -1270,7 +1296,7 @@ function tarjetaCurso(curso, n) {
     return '<div class="curso-card">' +
       '<div class="curso-titulo">' + ICONS.book + ' ' + curso + (kn ? pillNuevo(kn, 'Nota nueva') : '') + '</div>' +
       '<div class="notas-grid notas-grid-' + (campos.length + (conAsist ? 1 : 0)) + '">' +
-        campos.map(c => '<div class="nota-box"><div class="nota-label">' + escHtml(nombres[c]) + '</div><div class="nota-valor">' + fmtNota(n[c]) + '</div></div>').join('') +
+        campos.map(c => '<div class="nota-box"><div class="nota-label">' + escHtml(nombres[c]) + '</div><div class="nota-valor">' + fmtNota(n[c], nombres[c]) + '</div></div>').join('') +
         (conAsist ? '<div class="nota-box"><div class="nota-label">Asistencia</div><div class="nota-valor">' + fmtAsistencia(pAsist) + '</div></div>' : '') +
       '</div>' +
       '<div class="promedio-row">' +
