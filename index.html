@@ -220,6 +220,9 @@ button.profe-tab.active { background: var(--blue-100); color: var(--blue-700); b
 .kpi-sub { font-size: 0.74rem; color: var(--ink-400); margin-top: 1px; }
 .tabla-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 table.profe-tabla { width: 100%; min-width: 540px; border-collapse: collapse; font-size: 0.83rem; }
+table.tabla-notas th, table.tabla-notas td { padding: 9px 8px; }
+table.tabla-notas td:first-child { min-width: 170px; }
+@media (max-width: 960px) { table.tabla-notas th, table.tabla-notas td { padding: 8px 6px; } table.tabla-notas td:first-child { min-width: 130px; } table.tabla-notas { font-size: 0.8rem; } }
 .profe-tabla td:first-child { min-width: 190px; }
 .profe-tabla th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-500); background: var(--surface-soft); padding: 9px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .profe-tabla td { padding: 9px 11px; border-bottom: 1px solid var(--border); color: var(--ink-800); vertical-align: top; }
@@ -474,6 +477,21 @@ a.btn-descargar:hover { background: linear-gradient(180deg, var(--blue-500), var
   .material-item > a.btn-descargar { margin-left: 49px; }
   .curso-card { padding-left: 14px; padding-right: 14px; }
 }
+/* Materiales agrupados por sección (Plan, Clase 1, Clase 2, Lecturas...) */
+.mat-seccion { margin: 0 0 10px; }
+.mat-seccion > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  font-size: 0.8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue-700);
+  padding: 7px 4px 7px 2px; border-bottom: 1px solid var(--border); margin-bottom: 9px; user-select: none;
+}
+.mat-seccion > summary::-webkit-details-marker { display: none; }
+.mat-seccion > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s var(--ease); margin-right: 2px; flex-shrink: 0;
+}
+.mat-seccion[open] > summary::before { transform: rotate(45deg); }
+.mat-seccion > summary .mat-cuenta { font-weight: 600; color: var(--ink-400); text-transform: none; letter-spacing: 0; font-size: 0.76rem; }
+.mat-seccion > summary .pill-nuevo { text-transform: none; letter-spacing: 0; }
 .sin-materiales { font-size: 0.84rem; color: var(--ink-400); text-align: center; padding: 14px; }
 
 /* Notas */
@@ -580,6 +598,10 @@ a.contacto-item { text-decoration: none; color: inherit; }
 .mensaje-botones button.btn-wsp:hover { background: linear-gradient(180deg, #1f9f58, #167a41); }
 .mensaje-nota { font-size: 0.76rem; color: var(--ink-400); margin-top: 10px; line-height: 1.45; }
 .mensaje-error { font-size: 0.8rem; color: #b42318; margin: -4px 0 10px; display: none; }
+.msg-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--blue-600); flex-shrink: 0; align-self: center; }
+.msg-leido { opacity: 0.62; }
+.msg-btn-leido { margin-left: auto; font-size: 0.74rem; padding: 3px 10px; background: var(--surface); color: var(--blue-700); border: 1px solid var(--blue-100); box-shadow: none; }
+.msg-btn-leido:hover { background: var(--blue-50); transform: none; box-shadow: none; }
 
 @media (max-width: 420px) {
   .notas-grid { grid-template-columns: 1fr 1fr; }
@@ -1060,6 +1082,52 @@ let CURSOS_SOLO_CALIFICACIONES = [];
 const SIN_CURSOS_ACTIVOS = '<p class="sin-avisos">No tienes materias activas en este momento.<br>Revisa "Mis Calificaciones" para ver tus cursos finalizados.</p>';
 function cursosActivos() { return Object.keys(alumnoActual.cursos).filter(c => !CURSOS_SOLO_CALIFICACIONES.includes(c)); }
 
+/* Ordena los materiales de un curso en secciones, deduciéndolas del título y la descripción:
+   Plan de curso y texto guía → Lecturas complementarias → Cuestionarios → Clases (en orden)
+   → Otros materiales. Si un curso no tiene clases, se muestra igual que antes. */
+const ROMANOS = { i:1, ii:2, iii:3, iv:4, v:5, vi:6, vii:7, viii:8, ix:9, x:10, xi:11, xii:12 };
+function seccionMaterial(m) {
+  const t = String(m.titulo || '').toLowerCase(), d = String(m.desc || '').toLowerCase();
+  const mc = t.match(/clases?\s+(\d+|[ivx]+)\b/);
+  const n = mc ? (/^\d+$/.test(mc[1]) ? parseInt(mc[1], 10) : ROMANOS[mc[1]]) : 0;
+  if (/cuestionario/.test(t)) return { clave: 'cuest', nombre: 'Cuestionarios', orden: 6, num: n };
+  if (n) return { clave: 'clases', nombre: 'Clases', orden: 10, num: n };
+  if (/plan de curso|programa del curso/.test(t)) return { clave: 'plan', nombre: 'Plan de curso y texto guía', orden: 0 };
+  if (/texto gu[ií]a/.test(t + ' ' + d)) return { clave: 'plan', nombre: 'Plan de curso y texto guía', orden: 0 };
+  if (/lectura|complement/.test(t + ' ' + d)) return { clave: 'lect', nombre: 'Lecturas complementarias', orden: 5 };
+  return { clave: 'otros', nombre: 'Otros materiales', orden: 999 };
+}
+function agruparMateriales(items) {
+  const grupos = {};
+  items.forEach((m, i) => {
+    const sec = seccionMaterial(m);
+    (grupos[sec.clave] = grupos[sec.clave] || { ...sec, items: [] }).items.push({ m, i });
+  });
+  const lista = Object.values(grupos).sort((a, b) => a.orden - b.orden);
+  // Dentro de cada sección: por número de clase (Clase I, II, III… o 1, 2, 3…) y luego en el orden de la planilla.
+  lista.forEach(g => g.items.sort((a, b) => ((seccionMaterial(a.m).num || 0) - (seccionMaterial(b.m).num || 0)) || a.i - b.i));
+  return lista;
+}
+function htmlMaterial(curso, m) {
+  if (m.tipo === 'audio') {
+    return '<div class="material-item material-audio">' +
+      '<div class="material-icon">' + (iconos[m.tipo] || ICONS.audio) + '</div>' +
+      '<div class="material-info"><div class="material-nombre">' + m.titulo + pillNuevo(kMat(curso, m)) + '</div>' +
+      '<div class="material-desc">' + (m.desc || '') + '</div>' +
+      '<audio controls src="' + m.url + '"></audio>' +
+      '</div></div>';
+  }
+  const esLink = m.tipo === 'link';
+  const attrDescarga = esLink ? '' : ' download';
+  const textoBoton = esLink ? (ICONS.external + '<span>Abrir</span>') : (ICONS.download + '<span>Descargar</span>');
+  return '<div class="material-item">' +
+    '<div class="material-icon">' + (iconos[m.tipo] || ICONS.filePdf) + '</div>' +
+    '<div class="material-info"><div class="material-nombre">' + m.titulo + pillNuevo(kMat(curso, m)) + '</div>' +
+    '<div class="material-desc">' + (m.desc || '') + '</div></div>' +
+    '<a class="btn-descargar" href="' + m.url + '" target="_blank" rel="noopener"' + attrDescarga + '>' + textoBoton + '</a>' +
+    '</div>';
+}
+
 function renderMateriales() {
   const cont = document.getElementById('seccion-materiales');
   if (sinCursos()) { cont.innerHTML = SIN_CURSOS; return; }
@@ -1072,25 +1140,19 @@ function renderMateriales() {
     if (items.length === 0) {
       html += '<p class="sin-materiales">Aún no hay materiales publicados para este curso.</p>';
     } else {
-      for (const m of items) {
-        if (m.tipo === 'audio') {
-          html += '<div class="material-item material-audio">' +
-            '<div class="material-icon">' + (iconos[m.tipo] || ICONS.audio) + '</div>' +
-            '<div class="material-info"><div class="material-nombre">' + m.titulo + pillNuevo(kMat(curso, m)) + '</div>' +
-            '<div class="material-desc">' + (m.desc || '') + '</div>' +
-            '<audio controls src="' + m.url + '"></audio>' +
-            '</div></div>';
-          continue;
+      const grupos = agruparMateriales(items);
+      const hayClases = grupos.some(g => g.clave === 'clases');
+      if (!hayClases || grupos.length < 2) {
+        for (const m of items) html += htmlMaterial(curso, m);
+      } else {
+        // Todas las secciones abiertas (se pueden plegar con un clic en el título).
+        for (const g of grupos) {
+          const hayNuevo = g.items.some(x => pillNuevo(kMat(curso, x.m)));
+          html += '<details class="mat-seccion" open><summary>' + g.nombre +
+            ' <span class="mat-cuenta">(' + g.items.length + ')</span>' + (hayNuevo ? '<span class="pill-nuevo">Nuevo</span>' : '') + '</summary>';
+          for (const x of g.items) html += htmlMaterial(curso, x.m);
+          html += '</details>';
         }
-        const esLink = m.tipo === 'link';
-        const attrDescarga = esLink ? '' : ' download';
-        const textoBoton = esLink ? (ICONS.external + '<span>Abrir</span>') : (ICONS.download + '<span>Descargar</span>');
-        html += '<div class="material-item">' +
-          '<div class="material-icon">' + (iconos[m.tipo] || ICONS.filePdf) + '</div>' +
-          '<div class="material-info"><div class="material-nombre">' + m.titulo + pillNuevo(kMat(curso, m)) + '</div>' +
-          '<div class="material-desc">' + (m.desc || '') + '</div></div>' +
-          '<a class="btn-descargar" href="' + m.url + '" target="_blank" rel="noopener"' + attrDescarga + '>' + textoBoton + '</a>' +
-          '</div>';
       }
     }
     html += '</div>';
@@ -1424,14 +1486,34 @@ function recolectarClaves() {
   return out;
 }
 
+/* Materiales que deben verse como "Nuevo" aunque el alumno entre por primera vez en ese dispositivo.
+   Se indica el curso, el título exacto (como en la planilla) y hasta qué día se destacan. */
+const DESTACAR_NUEVOS = [
+  { curso: 'Contexto del Nuevo Testamento', titulo: 'Clase IV', hasta: '2026-12-21' },
+  { curso: 'Contexto del Nuevo Testamento', titulo: 'Cuestionario Clase 4', hasta: '2026-12-21' }
+];
+function clavesDestacadas() {
+  const hoy = new Date().toISOString().slice(0, 10), out = new Set();
+  for (const d of DESTACAR_NUEVOS) {
+    if (d.hasta && hoy > d.hasta) continue;
+    for (const m of ((materiales || {})[d.curso] || [])) {
+      if (String(m.titulo || '').trim().toLowerCase() === d.titulo.trim().toLowerCase()) out.add(kMat(d.curso, m));
+    }
+  }
+  return out;
+}
+
 function prepararNovedades() {
   nuevosSesion = new Set();
   vistosAlumno = null;
   clavesActuales = recolectarClaves();
+  const destacadas = clavesDestacadas();
   let guardado = null;
   try { guardado = JSON.parse(localStorage.getItem('vistos-' + alumnoActual.rut) || 'null'); } catch (e) { return; }
   if (!Array.isArray(guardado)) {
-    vistosAlumno = new Set(clavesActuales); // primera vez en este dispositivo: nada se marca como nuevo
+    // Primera vez en este dispositivo: solo se marca como nuevo lo destacado en DESTACAR_NUEVOS.
+    vistosAlumno = new Set(clavesActuales.filter(k => !destacadas.has(k)));
+    for (const k of clavesActuales) if (destacadas.has(k)) nuevosSesion.add(k);
     guardarVistos();
     return;
   }
@@ -1894,6 +1976,12 @@ function htmlObservacionesCurso(curso, matriculados) {
   return html + '<p class="profe-nota">Se editan en las pestañas "Obs. por curso", "Obs. por alumno" y "Avisos" de la planilla de datos.</p></div>';
 }
 
+/* Encabezados cortos para que la tabla de notas quepa sin barra horizontal
+   ("Cuestionario 1" → "Cuest. 1", "Trabajo en grupo" → "Trabajo"). El nombre
+   completo queda como texto al pasar el mouse. */
+function encabezadoCorto(t) {
+  return String(t).replace(/^Cuestionario\s*/i, 'Cuest. ').replace(/^Trabajo en grupo$/i, 'Trabajo').replace(/^Examen final$/i, 'Examen');
+}
 /* Tabla de notas del curso para el panel (cursos en curso y finalizados). */
 function htmlNotasCurso(matriculados, finalizado, curso) {
   const fmt = v => (v === null || v === undefined) ? '<span class="rut">—</span>' : v;
@@ -1902,8 +1990,8 @@ function htmlNotasCurso(matriculados, finalizado, curso) {
   const conLugar = CURSOS_CON_RANKING.some(c => claveTexto(c) === claveTexto(curso));
   const finales = matriculados.map(a => (a.notas || {}).notaFinal).filter(v => v !== null && v !== undefined);
   const lugar = nf => (nf === null || nf === undefined) ? null : (1 + finales.filter(v => v > nf).length) + '.º de ' + finales.length;
-  let html = '<div class="curso-card"><div class="curso-titulo">' + ICONS.chart + (finalizado ? ' Notas finales' : ' Notas del curso') + '</div><div class="tabla-wrap"><table class="profe-tabla"><thead><tr>' +
-    '<th>Alumno</th>' + campos.map(c => '<th class="num">' + escHtml(nombres[c]) + '</th>').join('') + (asistenciaEnNotas(curso) ? '<th class="num">Asistencia</th>' : '') + '<th class="num">Nota final</th>' + (conLugar ? '<th class="num">Lugar</th>' : '') + '<th>Estado</th></tr></thead><tbody>';
+  let html = '<div class="curso-card"><div class="curso-titulo">' + ICONS.chart + (finalizado ? ' Notas finales' : ' Notas del curso') + '</div><div class="tabla-wrap"><table class="profe-tabla tabla-notas"><thead><tr>' +
+    '<th>Alumno</th>' + campos.map(c => '<th class="num" title="' + escHtml(nombres[c]) + '">' + escHtml(encabezadoCorto(nombres[c])) + '</th>').join('') + (asistenciaEnNotas(curso) ? '<th class="num" title="Asistencia">Asist.</th>' : '') + '<th class="num">Nota final</th>' + (conLugar ? '<th class="num">Lugar</th>' : '') + '<th>Estado</th></tr></thead><tbody>';
   for (const a of matriculados) {
     const n = a.notas || {};
     const nf = n.notaFinal;
@@ -2045,7 +2133,10 @@ function renderPanelProfesor() {
     if (materiales === null) {
       html += '<p class="sin-materiales">Actualiza el script de Google (Nueva versión) para ver aquí los materiales de la planilla.</p>';
     } else {
-      const grupos = [['Materias y Materiales', (materiales || {})[curso] || []], ['Trabajo en grupo', trabajoGrupo[curso] || []], ['Tareas a realizar', tareas[curso] || []]];
+      // Los materiales se muestran en las mismas secciones que ve el alumno (plan, lecturas, cuestionarios, clases…).
+      const mats = (materiales || {})[curso] || [];
+      const secMats = mats.length ? agruparMateriales(mats).map(g => [g.nombre, g.items.map(x => x.m)]) : [];
+      const grupos = secMats.concat([['Trabajo en grupo', trabajoGrupo[curso] || []], ['Tareas a realizar', tareas[curso] || []]]);
       let total = 0;
       for (const [nombre, items] of grupos) {
         if (!items.length) continue;
@@ -2167,13 +2258,22 @@ function renderPanelProfesor() {
     sec.mensajes = '<div class="curso-card"><div class="curso-titulo">' + ICONS.send + ' Mensajes de alumnos</div><p class="sin-materiales">Actualiza el script de Google (Nueva versión) para recibir mensajes de los alumnos en el panel.</p></div>';
   } else {
     const msgs = profeDatos.mensajes.filter(m => m.curso === curso || !m.curso).sort((a, b) => b.fecha.localeCompare(a.fecha));
-    nMensajes = msgs.length;
+    const leidos = mensajesLeidos();
+    const noLeidos = msgs.filter(m => !leidos.has(claveMensaje(m)));
+    nMensajes = noLeidos.length;
+    const lineaMsg = m => {
+      const clave = claveMensaje(m), leido = leidos.has(clave);
+      return '<div class="entrega-linea msg-profe' + (leido ? ' msg-leido' : '') + '" style="display:block;"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;">' +
+        (leido ? '' : '<span class="msg-punto" title="No leído"></span>') + '<strong>' + escHtml(m.alumno) + '</strong>' +
+        '<span class="tag ' + (m.curso ? 'gris' : 'medio') + '">' + escHtml(m.curso || 'Consulta general') + '</span><span class="cuando">' + fechaCorta(m.fecha) + '</span>' +
+        '<button type="button" class="msg-btn-leido" onclick="marcarMensaje(\'' + clave + '\',' + !leido + ')">' + (leido ? 'Marcar como no leído' : '✓ Marcar como leído') + '</button></div>' +
+        '<div style="margin-top:3px;white-space:pre-wrap;">' + escHtml(m.texto) + '</div></div>';
+    };
     sec.mensajes = '<div class="curso-card"><div class="curso-titulo">' + ICONS.send + ' Mensajes de alumnos</div>' +
-      (msgs.length ? msgs.map(m => '<div class="entrega-linea" style="display:block;"><div style="display:flex;gap:8px;align-items:baseline;"><strong>' + escHtml(m.alumno) + '</strong>' +
-        '<span class="tag ' + (m.curso ? 'gris' : 'medio') + '">' + escHtml(m.curso || 'Consulta general') + '</span><span class="cuando">' + fechaCorta(m.fecha) + '</span></div>' +
-        '<div style="margin-top:3px;white-space:pre-wrap;">' + escHtml(m.texto) + '</div></div>').join('')
+      (noLeidos.length > 1 ? '<div style="margin:0 0 8px;"><button type="button" class="msg-btn-leido" onclick="marcarTodosLeidos([' + noLeidos.map(m => '\'' + claveMensaje(m) + '\'').join(',') + '])">✓ Marcar todos como leídos (' + noLeidos.length + ')</button></div>' : '') +
+      (msgs.length ? noLeidos.concat(msgs.filter(m => leidos.has(claveMensaje(m)))).map(lineaMsg).join('')
         : '<p class="sin-materiales">Aún no hay mensajes de alumnos de este curso.</p>') +
-      '<p class="profe-nota">Se muestran los mensajes de este curso y las consultas generales. Todos quedan guardados en la hoja "Mensajes" del Registro de entregas. Para responder, usa WhatsApp o correo.</p></div>';
+      '<p class="profe-nota">Se muestran los mensajes de este curso y las consultas generales; los no leídos van primero. Lo que marcas como leído se recuerda en este equipo. Todos quedan guardados en la hoja "Mensajes" del Registro de entregas. Para responder, usa WhatsApp, correo o una fila en "Obs. por alumno".</p></div>';
   }
 
   const pestanas = (finalizado
@@ -2193,6 +2293,13 @@ function renderPanelProfesor() {
 
 /* Pestañas del panel: se recuerda la elegida al cambiar de curso o actualizar. */
 let profeTab = 'entregas';
+/* Mensajes de alumnos: marcar como leídos (se guarda en este equipo) */
+function claveMensaje(m) { return huella([m.rut || m.alumno, m.fecha, (m.texto || '').slice(0, 80)].join('|')); }
+function mensajesLeidos() { try { return new Set(JSON.parse(localStorage.getItem('profe-msg-leidos') || '[]')); } catch (e) { return new Set(); } }
+function guardarLeidos(set) { try { localStorage.setItem('profe-msg-leidos', JSON.stringify([...set])); } catch (e) { /* sin almacenamiento */ } }
+function marcarMensaje(clave, leido) { const s = mensajesLeidos(); if (leido) s.add(clave); else s.delete(clave); guardarLeidos(s); renderPanelProfesor(); }
+function marcarTodosLeidos(claves) { const s = mensajesLeidos(); for (const c of claves) s.add(c); guardarLeidos(s); renderPanelProfesor(); }
+
 function cambiarTabProfe(k) {
   profeTab = k;
   for (const b of document.querySelectorAll('#profe-contenido .profe-tab')) {
